@@ -1,0 +1,1599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src https://login.microsoftonline.com https://graph.microsoft.com; worker-src blob:; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<title>SMS MFA Tracker</title>
+<meta name="description" content="Sign in with your M365 admin account and track who still depends on SMS or voice for MFA before you switch them off: per subsidiary, burn-down, pace, readiness. 100% client-side, read-only.">
+<style>
+/* Same Fluent look as Entra App Cleanup and Agent Governance Assessment. Light and dark themes. */
+/* Same Fluent look as Agent Governance Assessment: app bar, left navigation, cards, tables with pills, detail flyout. Light and dark themes. */
+:root{
+  --bg:#f5f5f5; --surface:#ffffff; --surface-2:#fafafa; --stroke:#e0e0e0; --stroke-2:#d1d1d1;
+  --text:#242424; --text-2:#616161; --text-3:#8a8a8a;
+  --brand:#0f6cbd; --brand-hover:#115ea3; --brand-bg:#ebf3fc; --appbar:#1b1a19; --appbar-text:#ffffff;
+  --pass:#107c10; --pass-bg:#dff6dd; --fail:#c50f1f; --fail-bg:#fde7e9; --inv:#8a5300; --inv-bg:#fff4ce;
+  --part:#8a3707; --part-bg:#fdebd8; --na:#616161; --na-bg:#f0f0f0;
+  --font:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --font-display:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"Cascadia Mono",Consolas,"SFMono-Regular",ui-monospace,monospace;
+  --shadow:0 1px 2px rgba(0,0,0,.08),0 0 2px rgba(0,0,0,.06);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){
+  --bg:#1a1a1a; --surface:#262626; --surface-2:#2c2c2c; --stroke:#3a3a3a; --stroke-2:#4a4a4a;
+  --text:#f2f2f2; --text-2:#c2c2c2; --text-3:#8f8f8f;
+  --brand:#479ef5; --brand-hover:#62abf5; --brand-bg:#082338; --appbar:#0d0d0d;
+  --pass:#54b054; --pass-bg:#0e2e0e; --fail:#f1707b; --fail-bg:#3b1013; --inv:#f2c661; --inv-bg:#3a2d05;
+  --part:#f4a266; --part-bg:#3a1e08; --na:#adadad; --na-bg:#333;
+  --shadow:0 1px 2px rgba(0,0,0,.5); color-scheme:dark; } }
+:root[data-theme="dark"]{
+  --bg:#1a1a1a; --surface:#262626; --surface-2:#2c2c2c; --stroke:#3a3a3a; --stroke-2:#4a4a4a;
+  --text:#f2f2f2; --text-2:#c2c2c2; --text-3:#8f8f8f;
+  --brand:#479ef5; --brand-hover:#62abf5; --brand-bg:#082338; --appbar:#0d0d0d;
+  --pass:#54b054; --pass-bg:#0e2e0e; --fail:#f1707b; --fail-bg:#3b1013; --inv:#f2c661; --inv-bg:#3a2d05;
+  --part:#f4a266; --part-bg:#3a1e08; --na:#adadad; --na-bg:#333;
+  --shadow:0 1px 2px rgba(0,0,0,.5); color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:14px/1.45 var(--font)}
+h1,h2,h3{font-family:var(--font-display);margin:0;text-wrap:balance;font-weight:600}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+a{color:var(--brand)}
+
+/* App bar */
+.appbar{height:48px;background:var(--appbar);color:var(--appbar-text);display:flex;align-items:center;gap:12px;padding:0 16px;position:sticky;top:0;z-index:20}
+.appbar .logo{width:22px;height:22px;display:grid;grid-template-columns:1fr 1fr;gap:2px}
+.appbar .logo i{display:block;border-radius:2px}
+.appbar .name{font-weight:600;font-size:15px;white-space:nowrap}
+.appbar .name .short{display:none}
+.appbar .ed{font-size:12px;opacity:.7;white-space:nowrap}
+.appbar .sp{flex:1}
+.appbar .tenant{font-size:13px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:36vw}
+.iconbtn{background:transparent;border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:4px;height:30px;padding:0 10px;cursor:pointer;font-size:13px}
+.iconbtn:hover{background:rgba(255,255,255,.1)}
+.iconbtn[hidden]{display:none}
+.langsw{display:inline-flex;border:1px solid rgba(255,255,255,.3);border-radius:4px;overflow:hidden}
+.langsw button{background:transparent;border:none;color:#fff;font-size:12px;font-weight:600;padding:0 9px;height:28px;cursor:pointer;opacity:.7}
+.langsw button[aria-pressed="true"]{background:rgba(255,255,255,.18);opacity:1}
+
+.shell{display:grid;grid-template-columns:220px 1fr;min-height:calc(100% - 48px)}
+nav.side{background:var(--surface);border-right:1px solid var(--stroke);padding:12px 8px;display:flex;flex-direction:column;gap:2px;position:sticky;top:48px;height:calc(100vh - 48px)}
+nav.side a{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:4px;color:var(--text);text-decoration:none;font-weight:500}
+nav.side a:hover{background:var(--surface-2)}
+nav.side a[aria-current="page"]{background:var(--brand-bg);color:var(--brand);position:relative}
+nav.side a[aria-current="page"]::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:2px;background:var(--brand)}
+nav.side a.off{opacity:.45;pointer-events:none}
+nav.side .grp{font-size:11px;color:var(--text-3);text-transform:uppercase;letter-spacing:.05em;padding:14px 12px 4px;font-weight:600}
+nav.side svg{width:16px;height:16px;flex:none}
+nav.side .badge{margin-left:auto;font-size:11px;font-weight:700;border-radius:999px;padding:0 7px;background:var(--fail-bg);color:var(--fail)}
+main{padding:24px 28px 64px;min-width:0}
+.view{display:none;flex-direction:column;gap:20px;width:100%;max-width:2400px}
+.view.on{display:flex}
+.ph h1{font-size:24px}
+.ph p{margin:4px 0 0;color:var(--text-2);max-width:90ch}
+.banner{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 14px;border-radius:6px;background:var(--inv-bg);color:var(--text);border:1px solid color-mix(in srgb,var(--inv) 35%,transparent);font-size:13px;margin-bottom:16px}
+.banner.err{background:var(--fail-bg);border-color:color-mix(in srgb,var(--fail) 35%,transparent)}
+.banner.info{background:var(--brand-bg);border-color:color-mix(in srgb,var(--brand) 35%,transparent)}
+.banner[hidden]{display:none}
+
+.card{background:var(--surface);border:1px solid var(--stroke);border-radius:8px;box-shadow:var(--shadow);padding:16px}
+.card h2{font-size:16px;margin-bottom:2px}
+.card .sub{color:var(--text-2);font-size:13px;margin:0 0 12px}
+.grid{display:grid;gap:16px}
+.kpis{grid-template-columns:repeat(5,1fr)}
+.kpi{cursor:pointer;border-top:3px solid var(--c,var(--stroke))}
+.kpi:hover{background:var(--surface-2)}
+.kpi .lbl{color:var(--text-2);font-size:13px;font-weight:600}
+.kpi .v{font-family:var(--font-display);font-size:32px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.15;margin-top:6px}
+.kpi .v small{font-size:15px;color:var(--text-2);font-weight:400}
+.kpi .foot{font-size:12px;color:var(--text-2);margin-top:6px}
+.halves{grid-template-columns:repeat(3,minmax(0,1fr))}
+.stack{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--stroke);margin:6px 0 10px}
+.stack span{display:block;height:100%;background:var(--c)}
+.legend{display:flex;flex-direction:column;gap:6px;font-size:13px}
+.legend button{all:unset;display:flex;gap:8px;align-items:center;cursor:pointer;padding:3px 4px;border-radius:4px}
+.legend button:hover{background:var(--surface-2)}
+.legend button:focus-visible{outline:2px solid var(--brand)}
+.legend i{width:10px;height:10px;border-radius:2px;background:var(--c);flex:none}
+.legend b{margin-left:auto;font-variant-numeric:tabular-nums}
+
+/* status pills */
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600;white-space:nowrap}
+.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.st-pass{background:var(--pass-bg);color:var(--pass)} .st-fail{background:var(--fail-bg);color:var(--fail)}
+.st-inv{background:var(--inv-bg);color:var(--inv)} .st-part{background:var(--part-bg);color:var(--part)}
+.st-na{background:var(--na-bg);color:var(--na)}
+.tag{display:inline-block;font-size:11px;font-weight:600;border-radius:4px;padding:0 6px;border:1px solid var(--stroke-2);color:var(--text-2);white-space:nowrap}
+.tag.bad{border-color:color-mix(in srgb,var(--fail) 50%,transparent);color:var(--fail);background:var(--fail-bg)}
+.tag.warn{border-color:color-mix(in srgb,var(--inv) 50%,transparent);color:var(--inv);background:var(--inv-bg)}
+.tag.ok{border-color:color-mix(in srgb,var(--pass) 50%,transparent);color:var(--pass);background:var(--pass-bg)}
+.muted{color:var(--text-2)}
+.small{font-size:12px}
+
+/* tables */
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+.tbl{font-size:13.5px}
+.tbl th{text-align:left;color:var(--text-2);font-weight:600;padding:10px 12px;border-bottom:1px solid var(--stroke-2);white-space:nowrap;background:var(--surface);position:sticky;top:0}
+.tbl th button{all:unset;cursor:pointer}
+.tbl th button:focus-visible{outline:2px solid var(--brand)}
+.tbl th .ar{font-size:10px;margin-left:4px;color:var(--brand)}
+.tbl td{padding:10px 12px;border-bottom:1px solid var(--stroke);vertical-align:middle}
+.tbl tbody tr{cursor:pointer}
+.tbl tbody tr:hover{background:var(--surface-2)}
+.tbl .t{font-weight:500}
+.tbl .id{font-family:var(--mono);font-size:12px;color:var(--text-2)}
+.tbl .meta{display:flex;gap:6px;margin-top:3px;flex-wrap:wrap}
+.tbl td.num{font-variant-numeric:tabular-nums}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.search{flex:1 1 260px;min-width:200px;height:32px;border:1px solid var(--stroke-2);border-bottom-color:var(--text-2);border-radius:4px;background:var(--surface);padding:0 10px}
+.sel{height:32px;border:1px solid var(--stroke-2);border-radius:4px;background:var(--surface);padding:0 8px;min-width:120px}
+.btn{height:32px;border:1px solid var(--stroke-2);border-radius:4px;background:var(--surface);padding:0 12px;cursor:pointer;font-weight:600;font-size:13px;display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--text)}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.primary:hover{background:var(--brand-hover)}
+[hidden]{display:none !important}
+.btn:disabled{opacity:.5;cursor:default}
+.count{color:var(--text-2);font-size:13px;margin-left:auto}
+.empty-st{padding:28px;text-align:center;color:var(--text-2)}
+.more{display:flex;justify-content:center;padding:12px}
+
+/* connect */
+.connect{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}
+.field{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+.field label{font-size:12px;font-weight:600;color:var(--text-2)}
+.field input{border:1px solid var(--stroke-2);border-bottom-color:var(--text-2);border-radius:4px;background:var(--surface);padding:6px 8px;height:32px}
+.field small{color:var(--text-3);font-size:12px}
+.copyrow{display:flex;gap:6px}
+.copyrow code{flex:1;font-family:var(--mono);font-size:12px;background:var(--surface-2);border:1px solid var(--stroke);border-radius:4px;padding:6px 8px;overflow:auto;white-space:nowrap}
+.actions-row{display:flex;gap:8px;flex-wrap:wrap}
+ol.steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px}
+ol.steps code,.prose code{font-family:var(--mono);font-size:12.5px;background:var(--surface-2);border:1px solid var(--stroke);border-radius:4px;padding:0 4px}
+.prose{max-width:85ch}
+.prose pre{font-family:var(--mono);font-size:12.5px;background:var(--surface-2);border:1px solid var(--stroke);border-radius:4px;padding:10px 12px;overflow-x:auto}
+
+/* progress */
+.progress{display:flex;flex-direction:column;gap:10px}
+.progress .row{display:flex;gap:10px;align-items:center;font-size:13px}
+.progress .row .s{width:18px;text-align:center;font-weight:700}
+.progress .row.done .s{color:var(--pass)} .progress .row.err .s{color:var(--fail)} .progress .row.warn .s{color:var(--inv)}
+.progress .row .c{margin-left:auto;color:var(--text-2);font-variant-numeric:tabular-nums}
+.spin{width:14px;height:14px;border:2px solid var(--stroke-2);border-top-color:var(--brand);border-radius:50%;animation:sp .8s linear infinite;display:inline-block}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* flyout */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:30;display:none}
+.scrim.on{display:block}
+aside.fly{position:fixed;top:0;right:0;bottom:0;width:min(620px,100%);background:var(--surface);z-index:31;box-shadow:-8px 0 24px rgba(0,0,0,.2);transform:translateX(100%);transition:transform .18s ease;display:flex;flex-direction:column;visibility:hidden}
+aside.fly.on{transform:none;visibility:visible}
+.fly header{padding:16px 20px;border-bottom:1px solid var(--stroke);display:flex;gap:12px;align-items:flex-start}
+.fly header h2{font-size:18px;word-break:break-word}
+.fly header .sp{flex:1}
+.fly .body{padding:16px 20px;overflow:auto;display:flex;flex-direction:column;gap:18px}
+.fly h3{font-size:13px;color:var(--text-2);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.facts div{background:var(--surface-2);border:1px solid var(--stroke);border-radius:6px;padding:8px;min-width:0;overflow-wrap:anywhere}
+.facts b{display:block;font-size:11px;color:var(--text-2);font-weight:600}
+.mini{font-size:13px}
+.mini td,.mini th{padding:6px 8px;border-bottom:1px solid var(--stroke);text-align:left}
+.mini th{color:var(--text-2);font-weight:600;font-size:12px}
+ul.todo{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+ul.todo li{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--stroke);border-radius:6px;background:var(--surface-2);font-size:13px}
+ul.todo li i{font-style:normal;font-weight:700;width:16px;flex:none}
+ul.todo li.bad i{color:var(--fail)} ul.todo li.warn i{color:var(--inv)} ul.todo li.ok i{color:var(--pass)}
+
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:40;display:none;place-items:center;padding:16px}
+.modal.on{display:grid}
+.pwbox input{width:100%;height:36px;border:1px solid var(--stroke-2);border-radius:4px;background:var(--surface);padding:0 10px}
+.pwerr{color:var(--fail);font-size:13px;min-height:18px;margin:0}
+.modal .box{background:var(--surface);border-radius:8px;padding:20px;width:min(760px,100%);display:flex;flex-direction:column;gap:10px;box-shadow:0 8px 32px rgba(0,0,0,.3)}
+.modal textarea{min-height:320px;font-family:var(--mono);font-size:12px;border:1px solid var(--stroke-2);border-radius:4px;background:var(--surface-2);padding:10px;resize:vertical}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--surface);padding:8px 16px;border-radius:6px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}
+.toast.on{opacity:1}
+footer.f{color:var(--text-3);font-size:12px;margin-top:8px}
+
+@media (max-width:1200px){ .kpis{grid-template-columns:repeat(3,1fr)} .halves{grid-template-columns:1fr 1fr} .connect{grid-template-columns:1fr} }
+@media (max-width:760px){
+  .shell{grid-template-columns:1fr}
+  nav.side{position:sticky;top:48px;height:auto;flex-direction:row;overflow-x:auto;border-right:none;border-bottom:1px solid var(--stroke);padding:6px;z-index:10}
+  nav.side .grp{display:none}
+  nav.side a{white-space:nowrap;padding:6px 10px}
+  nav.side a[aria-current="page"]::before{display:none}
+  main{padding:16px 16px 48px}
+  .kpis{grid-template-columns:repeat(2,1fr)}
+  .halves{grid-template-columns:1fr}
+  .appbar .ed,.appbar .tenant{display:none}
+  .facts{grid-template-columns:repeat(2,1fr)}
+  .hide-sm{display:none}
+}
+@media (max-width:640px){
+  .appbar{gap:8px;padding:0 10px}
+  .appbar .name .full{display:none}
+  .appbar .name .short{display:inline}
+  .toolbar .search{flex:1 1 100%}
+  .toolbar .sel{flex:1 1 45%;min-width:0}
+  .count{margin-left:0;width:100%}
+}
+@media (min-width:2000px){ html{zoom:1.12} }
+
+/* v2 additions */
+.kpis{grid-template-columns:repeat(6,1fr)}
+.dists{grid-template-columns:repeat(4,minmax(0,1fr))}
+.lv-crit{background:var(--fail-bg);color:var(--fail)} .lv-high{background:var(--part-bg);color:var(--part)}
+.lv-med{background:var(--inv-bg);color:var(--inv)} .lv-low{background:var(--na-bg);color:var(--na)} .lv-none{background:var(--surface-2);color:var(--text-3)}
+.tag.lv-crit,.tag.lv-high,.tag.lv-med,.tag.lv-low{border-color:transparent}
+.ph-row{display:flex;gap:12px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap}
+.reco{font-size:13px;max-width:30ch;min-width:18ch}
+.reco .pill{margin-right:6px}
+.perms{display:flex;flex-wrap:wrap;gap:4px;max-width:34ch}
+ul.todo li .pill{flex:none}
+ul.todo li div{display:flex;flex-direction:column;gap:2px}
+ul.todo li small{color:var(--text-2)}
+.wid{border:1px solid color-mix(in srgb,var(--brand) 40%,transparent);background:var(--brand-bg);border-radius:6px;padding:12px;display:flex;flex-direction:column;gap:10px;font-size:13px}
+.statusline{font-size:13px;color:var(--text-2);display:inline-flex;gap:8px;align-items:center}
+@media (max-width:1400px){ .kpis{grid-template-columns:repeat(3,1fr)} .dists{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media (max-width:760px){ .kpis{grid-template-columns:repeat(2,1fr)} .dists{grid-template-columns:1fr} }
+/* SMS MFA Tracker additions */
+.kpis{grid-template-columns:repeat(6,1fr)}
+.chk{display:flex;gap:8px;align-items:center;font-size:13px;height:28px;cursor:pointer}
+.chk input{width:16px;height:16px;margin:0}
+.countdown{padding:18px 20px}
+.cd{display:grid;grid-template-columns:minmax(180px,1.3fr) repeat(4,minmax(0,1fr));gap:18px;align-items:end}
+.cd .lbl{color:var(--text-2);font-size:13px;font-weight:600}
+.cd .big{font-family:var(--font-display);font-size:52px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.cd .v{font-family:var(--font-display);font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:4px}
+.cd-status{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px;font-size:14px}
+.chart{width:100%;overflow:hidden}
+.chart svg{display:block;max-height:360px}
+.legend button span{line-height:1.25}
+.perms{max-width:40ch}
+.legend b{white-space:nowrap}
+.tbl td.t{min-width:14ch}
+@media (max-width:1400px){ .kpis{grid-template-columns:repeat(3,1fr)} .cd{grid-template-columns:repeat(3,minmax(0,1fr))} .cd-main{grid-column:1/-1} #tkCards,#tkLists{grid-template-columns:1fr !important} }
+@media (max-width:1100px){ #ovRow{grid-template-columns:1fr !important} }
+@media (max-width:760px){ .kpis{grid-template-columns:repeat(2,1fr)} .cd{grid-template-columns:repeat(2,minmax(0,1fr))} .cd .big{font-size:40px} }
+</style>
+</head>
+<body>
+
+<header class="appbar">
+  <span class="logo" aria-hidden="true"><i style="background:#f25022"></i><i style="background:#7fba00"></i><i style="background:#00a4ef"></i><i style="background:#ffb900"></i></span>
+  <span class="name"><span class="full">SMS MFA Tracker</span><span class="short">SMT</span></span>
+  <span class="ed" data-i18n="edition"></span>
+  <span class="sp"></span>
+  <span class="tenant" id="tenantLbl"></span>
+  <span class="langsw" role="group" aria-label="Language"><button type="button" data-lang="en">EN</button><button type="button" data-lang="fr">FR</button></span>
+  <button class="iconbtn" id="themeBtn" type="button" data-i18n="theme"></button>
+  <button class="iconbtn" id="outBtn" type="button" data-i18n="signOut" hidden></button>
+</header>
+
+<div class="shell">
+<nav class="side" aria-label="Sections">
+  <div class="grp" data-i18n="grpReport"></div>
+  <a href="#overview" data-v="overview" class="needdata"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 2h5v5H2zM9 2h5v3H9zM9 7h5v7H9zM2 9h5v5H2z"/></svg><span data-i18n="navOverview"></span></a>
+  <a href="#groups" data-v="groups" class="needdata"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1 3h6v4H1zm8 0h6v4H9zM1 9h6v4H1zm8 0h6v4H9z"/></svg><span data-i18n="navGroups"></span><span class="badge" id="grpBadge" hidden></span></a>
+  <a href="#users" data-v="users" class="needdata"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM2.5 14c0-3 2.5-4.5 5.5-4.5s5.5 1.5 5.5 4.5z"/></svg><span data-i18n="navUsers"></span><span class="badge" id="smsBadge" hidden></span></a>
+  <a href="#ready" data-v="ready" class="needdata"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1 14 3.5V8c0 3.3-2.5 6-6 7-3.5-1-6-3.7-6-7V3.5zM7 10.6l4.2-4.2-1-1L7 8.6 5.6 7.2l-1 1z"/></svg><span data-i18n="navReady"></span><span class="badge" id="rdBadge" hidden></span></a>
+  <a href="#track" data-v="track" class="needdata"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 13h12v1.5H2zM3 8h2v4H3zm4-4h2v8H7zm4 2h2v6h-2z"/></svg><span data-i18n="navTrack"></span></a>
+  <div class="grp" data-i18n="grpSetup"></div>
+  <a href="#connect" data-v="connect"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1a3.5 3.5 0 0 1 3.5 3.5V6H13v9H3V6h1.5V4.5A3.5 3.5 0 0 1 8 1zm0 1.5a2 2 0 0 0-2 2V6h4V4.5a2 2 0 0 0-2-2zM7.25 9v3h1.5V9z"/></svg><span data-i18n="navConnect"></span></a>
+  <a href="#about" data-v="about"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zm-.75 3h1.5v1.5h-1.5zm0 3h1.5v5h-1.5z"/></svg><span data-i18n="navAbout"></span></a>
+</nav>
+
+<main>
+<div class="banner" id="banner" hidden><span id="bannerText"></span><span id="bannerAct"></span></div>
+
+<!-- CONNECT -->
+<section class="view" id="v-connect">
+  <div class="ph"><h1 data-i18n="cnTitle"></h1><p data-i18n="cnIntro"></p></div>
+  <div class="grid connect">
+    <div class="card">
+      <h2 data-i18n="cnSignin"></h2>
+      <p class="sub" data-i18n="cnSigninSub"></p>
+      <div class="field"><label for="fTenant" data-i18n="fTenant"></label><input id="fTenant" placeholder="contoso.onmicrosoft.com" autocomplete="off" spellcheck="false"><small data-i18n="fTenantHelp"></small></div>
+      <div class="field"><label for="fClient" data-i18n="fClient"></label><input id="fClient" placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off" spellcheck="false"><small data-i18n="fClientHelp"></small></div>
+      <div class="field"><label data-i18n="fRedirect"></label><div class="copyrow"><code id="redirUri"></code><button class="btn" type="button" id="copyRedir" data-i18n="copy"></button></div><small data-i18n="fRedirectHelp"></small></div>
+      <div class="grid" style="grid-template-columns:1fr 1fr;gap:12px">
+        <div class="field"><label for="fDeadline" data-i18n="fDeadline"></label><input id="fDeadline" type="date"><small data-i18n="fDeadlineHelp"></small></div>
+        <div class="field"><label for="fGroup" data-i18n="fGroup"></label><select class="sel" id="fGroup" style="height:32px"></select><small data-i18n="fGroupHelp"></small></div>
+        <div class="field"><label for="fInactive" data-i18n="fInactive"></label><input id="fInactive" type="number" min="7" max="730" value="90"></div>
+        <div class="field"><label data-i18n="fScope"></label>
+          <label class="chk"><input type="checkbox" id="fGuests"> <span data-i18n="fGuests"></span></label>
+          <label class="chk"><input type="checkbox" id="fDisabled"> <span data-i18n="fDisabled"></span></label></div>
+      </div>
+      <div class="actions-row">
+        <button class="btn primary" type="button" id="signInBtn" data-i18n="signIn"></button>
+        <button class="btn" type="button" id="reloadBtn" data-i18n="reload" hidden></button>
+        <button class="btn" type="button" id="demoBtn" data-i18n="demo"></button>
+      </div>
+      <div class="progress" id="progress" style="margin-top:16px" hidden></div>
+    </div>
+    <div class="card">
+      <h2 data-i18n="cnSetup"></h2>
+      <p class="sub" data-i18n="cnSetupSub"></p>
+      <ol class="steps" id="setupSteps"></ol>
+    </div>
+  </div>
+</section>
+
+<!-- OVERVIEW -->
+<section class="view" id="v-overview">
+  <div class="ph-row"><div class="ph"><h1 data-i18n="navOverview"></h1><p id="ovIntro"></p></div>
+    <div class="actions-row"><button class="btn primary" type="button" data-deck="1" data-i18n="deckBtn"></button><button class="btn" type="button" data-csvusers="1" data-i18n="csvUsers"></button></div></div>
+  <div class="card countdown" id="countdown"></div>
+  <div class="grid kpis" id="kpis"></div>
+  <div class="card">
+    <div class="ph-row"><div><h2 data-i18n="bdTitle"></h2><p class="sub" id="bdSub"></p></div></div>
+    <div class="chart" id="burn"></div>
+  </div>
+  <div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)" id="ovRow">
+    <div class="card"><h2 id="topTitle"></h2><p class="sub" data-i18n="topSub"></p><div class="scroll"><table class="tbl" id="topTbl"></table></div>
+      <div class="more"><button class="btn" type="button" id="allGroupsBtn" data-i18n="allGroups"></button></div></div>
+    <div class="card"><h2 data-i18n="distTitle"></h2><p class="sub" data-i18n="distSub"></p><div id="dist"></div></div>
+  </div>
+</section>
+
+<!-- GROUPS -->
+<section class="view" id="v-groups">
+  <div class="ph-row"><div class="ph"><h1 data-i18n="navGroups"></h1><p id="grIntro"></p></div>
+    <div class="actions-row"><button class="btn primary" type="button" data-deck="1" data-i18n="deckBtn"></button></div></div>
+  <div class="card">
+    <div class="toolbar">
+      <select class="sel" id="gBy" aria-label="Group by"></select>
+      <input class="search" id="gq" type="search" data-i18n-ph="gSearchPh">
+      <select class="sel" id="gSort" aria-label="Sort"></select>
+      <button class="btn" type="button" id="gCsv" data-i18n="csv"></button>
+      <span class="count" id="gCount"></span>
+    </div>
+    <div class="scroll" style="margin-top:12px"><table class="tbl" id="gTbl"></table></div>
+  </div>
+</section>
+
+<!-- USERS -->
+<section class="view" id="v-users">
+  <div class="ph"><h1 data-i18n="navUsers"></h1><p data-i18n="usIntro"></p></div>
+  <div class="card">
+    <div class="toolbar">
+      <input class="search" id="uq" type="search" data-i18n-ph="uSearchPh">
+      <select class="sel" id="fCat" aria-label="Category"></select>
+      <select class="sel" id="fGrp" aria-label="Group"></select>
+      <select class="sel" id="fAct" aria-label="Activity"></select>
+      <select class="sel" id="fAdm" aria-label="Admin"></select>
+      <button class="btn" type="button" id="uReset" data-i18n="reset"></button>
+      <button class="btn" type="button" id="uCsv" data-i18n="csv"></button>
+      <span class="count" id="uCount"></span>
+    </div>
+    <div class="scroll" style="margin-top:12px"><table class="tbl" id="uTbl"></table></div>
+    <div class="more" id="uMoreWrap" hidden><button class="btn" type="button" id="uMore"></button></div>
+  </div>
+</section>
+
+<!-- READINESS -->
+<section class="view" id="v-ready">
+  <div class="ph-row"><div class="ph"><h1 data-i18n="navReady"></h1><p data-i18n="rdIntro"></p></div>
+    <div class="actions-row"><button class="btn primary" type="button" data-deck="1" data-i18n="deckBtn"></button></div></div>
+  <div class="card"><h2 data-i18n="rdChecks"></h2><p class="sub" id="rdSub"></p><ul class="todo" id="rdList"></ul></div>
+  <div class="card prose" id="rdPlan"></div>
+</section>
+
+<!-- TRACKING -->
+<section class="view" id="v-track">
+  <div class="ph-row"><div class="ph"><h1 data-i18n="navTrack"></h1><p data-i18n="tkIntro"></p></div>
+    <div class="actions-row"><button class="btn primary" type="button" data-deck="1" data-i18n="deckBtn"></button></div></div>
+  <div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr))" id="tkCards">
+    <div class="card">
+      <h2 data-i18n="tkSave"></h2><p class="sub" data-i18n="tkSaveSub"></p>
+      <div class="actions-row"><button class="btn primary" type="button" id="snapBtn" data-i18n="tkSaveBtn"></button><button class="btn" type="button" id="kpiCsvBtn" data-i18n="tkCsvBtn"></button></div>
+    </div>
+    <div class="card">
+      <h2 data-i18n="tkBase"></h2><p class="sub" id="tkBaseSub"></p>
+      <div class="actions-row"><label class="btn" for="baseFile" data-i18n="tkLoad"></label><input type="file" id="baseFile" accept=".json,application/json" hidden><select class="sel" id="histSel" aria-label="History"></select><button class="btn" type="button" id="baseClear" data-i18n="tkClear"></button></div>
+    </div>
+    <div class="card">
+      <h2 data-i18n="tkImport"></h2><p class="sub" data-i18n="tkImportSub"></p>
+      <div class="actions-row"><label class="btn" for="histFiles" data-i18n="tkImportBtn"></label><input type="file" id="histFiles" accept=".json,application/json" multiple hidden><button class="btn" type="button" id="histClear" data-i18n="tkHistClear"></button></div>
+    </div>
+  </div>
+  <div class="card"><h2 data-i18n="stTitle"></h2><p class="sub" id="stState"></p><p class="sub" data-i18n="stSub"></p>
+    <div class="actions-row"><button class="btn primary" id="stRemember" type="button" data-i18n="stRemember"></button><button class="btn" id="stUnlock" type="button" data-i18n="stUnlock"></button><button class="btn" id="stForget" type="button" data-i18n="stForget"></button><button class="btn" id="stPurge" type="button" data-i18n="stPurge"></button></div></div>
+  <div class="card"><h2 data-i18n="tkCmp"></h2><p class="sub" id="tkCmpSub"></p><div class="scroll"><table class="tbl" id="tkTbl"></table></div></div>
+  <div class="grid" id="tkLists" style="grid-template-columns:repeat(3,minmax(0,1fr))"></div>
+  <div class="card"><h2 data-i18n="tkHist"></h2><p class="sub" data-i18n="tkHistSub"></p><div class="scroll"><table class="tbl" id="tkHistTbl"></table></div></div>
+</section>
+
+<!-- ABOUT -->
+<section class="view" id="v-about">
+  <div class="ph"><h1 data-i18n="navAbout"></h1></div>
+  <div class="card prose" id="aboutBody"></div>
+  <footer class="f">SMS MFA Tracker · MIT · <a href="https://github.com/BrahAgou/sms-mfa-tracker">github.com/BrahAgou/sms-mfa-tracker</a></footer>
+</section>
+</main>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="fly" id="fly" aria-modal="true" role="dialog" aria-labelledby="flyTitle">
+  <header><div><h2 id="flyTitle"></h2><div class="id muted small" id="flySub" style="font-family:var(--mono)"></div></div><span class="sp"></span><button class="btn" type="button" id="flyClose" data-i18n="close"></button></header>
+  <div class="body" id="flyBody"></div>
+</aside>
+
+<div class="modal" id="pmodal" role="dialog" aria-modal="true" aria-labelledby="pTitle">
+  <form class="box pwbox" id="pForm" autocomplete="off" style="width:min(520px,100%)"><h2 id="pTitle"></h2><p class="muted small" id="pNote" style="margin:0"></p>
+  <label class="small" for="pIn1" id="pL1"></label><input type="password" id="pIn1">
+  <label class="small" for="pIn2" id="pL2"></label><input type="password" id="pIn2">
+  <p class="pwerr" id="pErr" role="alert"></p>
+  <div class="actions-row" style="justify-content:flex-end"><button class="btn" id="pCancel" type="button"></button><button class="btn primary" id="pOk" type="submit"></button></div></form>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+"use strict";
+/* ============================================================
+   SMS MFA Tracker — 100% client-side, read-only.
+   Who still depends on SMS / voice for MFA, per subsidiary, and is it going down fast enough?
+   Auth: OAuth 2.0 authorization code + PKCE (hand-coded, no MSAL),
+   redirect flow. Tokens kept in page memory only.
+   Data: Microsoft Graph
+     v1.0 /organization
+     v1.0 /users (+ signInActivity)
+     v1.0 /reports/authenticationMethods/userRegistrationDetails
+     beta /policies/authenticationMethodsPolicy, v1.0 /groups/{id} (target names)
+   ============================================================ */
+const VERSION = "1.0";
+const TOOL = "sms-mfa-tracker";
+const GRAPH = "https://graph.microsoft.com";
+const SCOPES = "openid profile offline_access https://graph.microsoft.com/AuditLog.Read.All https://graph.microsoft.com/Directory.Read.All https://graph.microsoft.com/Policy.Read.All";
+const REDIRECT = location.origin + location.pathname;
+const DAY = 864e5, WEEK = 7 * DAY;
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const LS = {
+  get(k, d){ try{ const v = localStorage.getItem("smt." + k); return v == null ? d : JSON.parse(v); }catch{ return d; } },
+  set(k, v){ try{ localStorage.setItem("smt." + k, JSON.stringify(v)); }catch{} }
+};
+const SS = {
+  get(k){ try{ return JSON.parse(sessionStorage.getItem("smt." + k)); }catch{ return null; } },
+  set(k, v){ try{ sessionStorage.setItem("smt." + k, JSON.stringify(v)); }catch{} },
+  del(k){ try{ sessionStorage.removeItem("smt." + k); }catch{} }
+};
+/* ---------------- secure store (shared by BrahAgou tools) ----------------
+   Results never sit in clear text in persistent browser storage.
+   - Default: kept for this tab only (sessionStorage), gone when the tab closes.
+   - Opt-in "remember on this device": AES-GCM 256 encrypted in localStorage,
+     key derived from a passphrase with PBKDF2-SHA-256 (310,000 iterations),
+     expires after `days` days. The passphrase is never stored.
+   - purge() removes every key of this tool from both storages.
+   ------------------------------------------------------------------------ */
+function makeSecureStore(prefix, days){
+  const VKEY = prefix + "vault", SKEY = prefix + "session", ITER = 310000, MAXAGE = (days || 30) * 864e5;
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  const b64 = u8 => { let s = ""; for(let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+  const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const ls = { get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }, set(k, v){ try{ localStorage.setItem(k, v); return true; }catch(e){ return false; } }, del(k){ try{ localStorage.removeItem(k); }catch(e){} } };
+  const ss = { get(k){ try{ return sessionStorage.getItem(k); }catch(e){ return null; } }, set(k, v){ try{ sessionStorage.setItem(k, v); return true; }catch(e){ return false; } }, del(k){ try{ sessionStorage.removeItem(k); }catch(e){} } };
+  let key = null;
+  async function derive(pass, salt){
+    const base = await crypto.subtle.importKey("raw", enc.encode(pass), "PBKDF2", false, ["deriveKey"]);
+    return crypto.subtle.deriveKey({name:"PBKDF2", hash:"SHA-256", salt, iterations:ITER}, base, {name:"AES-GCM", length:256}, false, ["encrypt", "decrypt"]);
+  }
+  async function seal(obj, k, salt){
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM", iv}, k, enc.encode(JSON.stringify(obj))));
+    return {v:1, alg:"AES-GCM-256/PBKDF2-SHA256", iter:ITER, salt:b64(salt), iv:b64(iv), ct:b64(ct), exp:Date.now() + MAXAGE};
+  }
+  async function open(env, pass){
+    const k = await derive(pass, unb64(env.salt));
+    const pt = await crypto.subtle.decrypt({name:"AES-GCM", iv:unb64(env.iv)}, k, unb64(env.ct)); // throws on a wrong passphrase
+    return {k, data:JSON.parse(dec.decode(pt))};
+  }
+  function vault(){ try{ const v = JSON.parse(ls.get(VKEY)); if(v && v.exp && v.exp < Date.now()){ ls.del(VKEY); return null; } return v; }catch(e){ return null; } }
+  let salt = null;
+  const api = {
+    /* "session" | "locked" (encrypted data waiting for the passphrase) | "remember" (unlocked, saving encrypted) */
+    get mode(){ return key ? "remember" : (vault() ? "locked" : "session"); },
+    get expires(){ const v = vault(); return v ? v.exp : null; },
+    loadSession(){ try{ return JSON.parse(ss.get(SKEY)); }catch(e){ return null; } },
+    async save(obj){
+      ss.set(SKEY, JSON.stringify(obj));
+      if(key){ const env = await seal(obj, key, salt); if(!ls.set(VKEY, JSON.stringify(env))) throw new Error("storage full"); }
+    },
+    async remember(pass, obj){
+      if(!pass || pass.length < 12) throw new Error("passphrase too short");
+      salt = crypto.getRandomValues(new Uint8Array(16)); key = await derive(pass, salt);
+      await api.save(obj);
+    },
+    async unlock(pass){
+      const v = vault(); if(!v) return null;
+      const r = await open(v, pass); key = r.k; salt = unb64(v.salt);
+      ss.set(SKEY, JSON.stringify(r.data)); return r.data;
+    },
+    forget(){ key = null; salt = null; ls.del(VKEY); },
+    lock(){ key = null; salt = null; },
+    purge(keep){
+      key = null; salt = null;
+      for(const st of [localStorage, sessionStorage]){ try{ Object.keys(st).filter(k => k.startsWith(prefix) && !(keep || []).includes(k)).forEach(k => st.removeItem(k)); }catch(e){} }
+    },
+    /* encrypted envelope helpers for files (exports and protected reports) */
+    async sealFile(obj, pass){ const s = crypto.getRandomValues(new Uint8Array(16)); const env = await seal(obj, await derive(pass, s), s); delete env.exp; env.protected = true; return env; },
+    async openFile(env, pass){ return (await open(env, pass)).data; },
+    isEnvelope: o => !!(o && o.v === 1 && o.ct && o.iv && o.salt)
+  };
+  return api;
+}
+
+/* Sign-in tokens live in memory only: never in localStorage or sessionStorage. */
+const TOK = {v:null};
+/* History and baseline: this tab by default, encrypted on this device on request. Never the user list itself. */
+const VAULT = makeSecureStore("smt.sec.", 30);
+let STORE = VAULT.loadSession() || {hist:{}, base:{}};
+if(!STORE.hist) STORE.hist = {}; if(!STORE.base) STORE.base = {};
+/* the sample tenant is never saved */
+const storeToSave = () => { const h = {...STORE.hist}, b = {...STORE.base}; delete h.demo; delete b.demo; return {hist:h, base:b}; };
+function persist(){ VAULT.save(storeToSave()).catch(() => toast(t("stFull"))); }
+
+/* ---------------- i18n ---------------- */
+const T = {
+en:{
+  edition:"Read-only · runs in your browser", theme:"Theme", signOut:"Sign out",
+  grpReport:"Report", grpSetup:"Setup", navOverview:"Overview", navGroups:"By group", navUsers:"Users", navReady:"Cutover readiness", navTrack:"Progress tracking", navConnect:"Sign in", navAbout:"About",
+  cnTitle:"Sign in to your tenant", cnIntro:"Sign in with an admin account. The page reads the authentication methods each user has registered, their department and company attributes, their last sign-in and your authentication methods policy, then shows who still depends on SMS before you switch it off. Nothing is written to your tenant and nothing leaves your browser.",
+  cnSignin:"Connection", cnSigninSub:"Values are saved in this browser only.",
+  fTenant:"Tenant ID or domain", fTenantHelp:"GUID or primary domain, e.g. contoso.onmicrosoft.com",
+  fClient:"Application (client) ID", fClientHelp:"The app registration you created for this page (see the steps on the right).",
+  fRedirect:"Redirect URI to register", fRedirectHelp:"Add this exact value as a Single-page application (SPA) redirect URI.",
+  fDeadline:"SMS switch-off date", fDeadlineHelp:"Drives the countdown, the target line and the pace needed.",
+  fGroup:"Group by", fGroupHelp:"Attribute that identifies the subsidiary or entity. Can be changed after the scan.",
+  fInactive:"Inactive after (days)", fScope:"Scope", fGuests:"Include guests", fDisabled:"Include disabled accounts",
+  signIn:"Sign in and scan", reload:"Rescan", demo:"Try with sample data", copy:"Copy", download:"Download", close:"Close", copied:"Copied",
+  reset:"Reset", csv:"Export CSV", csvUsers:"Users CSV", deckBtn:"PowerPoint", allGroups:"See all groups",
+  steps:[
+    "Entra admin center → <b>App registrations</b> → <b>New registration</b>. Name: <code>SMS MFA Tracker</code>, single tenant.",
+    "<b>Authentication</b> → <b>Add a platform</b> → <b>Single-page application</b> → paste the redirect URI shown on the left.",
+    "<b>API permissions</b> → Microsoft Graph → <b>Delegated</b>: <code>AuditLog.Read.All</code>, <code>Directory.Read.All</code> and <code>Policy.Read.All</code>, then <b>Grant admin consent</b>.",
+    "Sign in with an account that holds a read role: <b>Global Reader</b>, or <b>Reports Reader</b> plus <b>Security Reader</b>. The registration report and sign-in activity need Entra ID P1 or P2.",
+    "Copy the <b>Application (client) ID</b> and the <b>Directory (tenant) ID</b> into the form."
+  ],
+  cnSetup:"Setup (once per tenant)", cnSetupSub:"No client secret: the page uses the authorization code flow with PKCE.",
+  stOrg:"Organization", stUsers:"Users, attributes and last sign-in", stReg:"Registered authentication methods", stPol:"Authentication methods policy",
+  errAuth:"Sign-in failed: {0}", errExpired:"Your session has expired. Sign in again to rescan.", errGraph:"Graph error: {0}",
+  errReg:"The registration report cannot be read ({0}). It needs the AuditLog.Read.All consent, the Reports Reader, Security Reader or Global Reader role, and Entra ID P1 or P2.",
+  errSignNA:"Sign-in activity is not available ({0}): inactive accounts cannot be spotted.", errPolNA:"The authentication methods policy is not available ({0}): the readiness checks only use the user data. Check the Policy.Read.All consent.",
+  needCfg:"Enter the tenant and the client ID first.",
+  demoOn:"Sample data: a fictitious tenant to explore the page, with 12 weeks of history.", demoExit:"Leave the demo",
+  ovIntro:"{0} accounts in scope, report from Microsoft refreshed on {1}. Scanned on {2}.",
+  cat_sms:"SMS / voice only", cat_smsdef:"SMS by default", cat_ok:"Strong method", cat_none:"No MFA method",
+  catd_sms:"Phone is their only MFA method: blocked when SMS is off", catd_smsdef:"Has a strong method, but SMS or voice is the default", catd_ok:"Authenticator, OTP, FIDO2, passkey or Windows Hello", catd_none:"Nothing registered yet",
+  k_n:"Accounts in scope", k_sms:"SMS / voice only", k_smsdef:"SMS by default", k_none:"No MFA method", k_strong:"Strong method", k_phish:"Phishing-resistant", k_admSms:"Admins on SMS only", k_inactSms:"SMS only and inactive",
+  kf_sms:"{0} of accounts in scope", kf_strong:"{0} coverage", kf_smsdef:"change the default method", kf_none:"must register at next sign-in", kf_admSms:"priority: phishing-resistant method", kf_inactSms:"check before chasing: no sign-in for {0} days",
+  cdLeft:"{0} days left", cdNoDl:"No switch-off date set", cdSetDl:"Set the date", cdPast:"Date passed {0} days ago", cdDone:"Nobody left on SMS only",
+  cdNeed:"Pace needed", cdPace:"Current pace", cdProj:"Projected end", perWeek:"{0} / week", na:"—",
+  st_ontrack:"On track", st_risk:"At risk", st_late:"Late", st_done:"Done", st_nodl:"No date", st_unknown:"Not enough history", st_na:"No baseline",
+  stx_ontrack:"At the current pace, the last SMS-only users move before {0}.", stx_risk:"The current pace ends around {0}, after the date: speed up a little.", stx_late:"At the current pace, SMS-only users remain on {0}.",
+  stx_lateNoProj:"The number of SMS-only users is not going down.", stx_done:"Every account in scope has a strong method or no phone at all.", stx_nodl:"Set the switch-off date on the Sign in page to get a target and a pace.", stx_unknown:"Take another scan in a few days to measure the pace. Until then: {0} users to move per week.",
+  bdTitle:"Burn-down: SMS-only accounts", bdSub:"Each scan adds a point. Target: zero on the switch-off date.", bdActual:"SMS only", bdTarget:"Target", bdProj:"Projection", bdDeadline:"Switch-off", bdToday:"Today", bdEmpty:"One point only: rescan later to see the curve.",
+  topTitle:"Groups with the most SMS-only users ({0})", topSub:"Click a group to see its users.", distTitle:"Where accounts stand", distSub:"Share of each category, all accounts in scope.",
+  g_group:"Group", g_n:"Accounts", g_sms:"SMS only", g_pct:"% SMS only", g_strong:"Strong", g_smsdef:"SMS default", g_none:"None", g_delta:"Since baseline", g_pace:"Status", g_bar:"Progress",
+  gf_companyName:"Company (companyName)", gf_domain:"UPN domain", gf_department:"Department", gf_country:"Country", gf_usageLocation:"Usage location",
+  grIntro:"{0} groups by {1}. The status compares the pace since the baseline with the pace needed to reach zero on {2}.", grIntroNoDl:"{0} groups by {1}.",
+  gSearchPh:"Search a group", gCount:"{0} groups", sortSms:"Sort: SMS-only users", sortPct:"Sort: % SMS only", sortN:"Sort: accounts", sortName:"Sort: name",
+  emptyVal:"(empty)", otherVal:"(other)",
+  usIntro:"Every account in scope with its registered methods. Export the filtered list to brief each subsidiary.",
+  uSearchPh:"Search a name, UPN or method", uCount:"{0} of {1}", more:"Show {0} more",
+  fCatAll:"All categories", fGrpAll:"All groups", fActAll:"Any activity", fActOn:"Active", fActOff:"Inactive", fActNever:"Never signed in", fAdmAll:"Admins and users", fAdmY:"Admins only",
+  u_user:"User", u_group:"Group", u_cat:"Category", u_methods:"Registered methods", u_default:"Default", u_last:"Last sign-in",
+  admin:"Admin", guest:"Guest", disabled:"Disabled", inactive:"Inactive", never:"Never", sysPref:"System-preferred",
+  flyMethods:"Registered methods", flyReco:"What to do", flyFacts:"Account", flyUsers:"Accounts still on SMS or without a method", flyGroupCsv:"Export this group",
+  f_upn:"UPN", f_group:"Group", f_company:"Company", f_dept:"Department", f_country:"Country", f_last:"Last sign-in", f_default:"Default method", f_sysPref:"System-preferred MFA", f_sspr:"SSPR registered", f_admin:"Admin role", f_reg:"Registration data", yes:"Yes", no:"No",
+  r_sms:"Register Microsoft Authenticator, or a FIDO2 key or passkey, before {0}. Today this account can only do MFA by SMS or voice call: it is blocked as soon as SMS is off.", r_smsNoDl:"Register Microsoft Authenticator, or a FIDO2 key or passkey. Today this account can only do MFA by SMS or voice call.",
+  r_admin:"Admin account: use a phishing-resistant method (FIDO2 key, passkey, Windows Hello) rather than Authenticator push.", r_inact:"No sign-in for {0} days: check whether the account is still needed before chasing the user.", r_never:"Never signed in: check whether the account is still needed.",
+  r_smsdef:"Has a strong method, but SMS or voice is the default: change the default method in My Sign-ins or enable system-preferred MFA. Nothing blocks on the switch-off day.", r_none:"No MFA method: the user must register at the next prompt. Issue a Temporary Access Pass if they have no smartphone.", r_ok:"Ready for the switch-off.", r_noPhoneDev:"No smartphone? A FIDO2 key or a hardware OTP token works too.",
+  rdChecks:"Checks", rdIntro:"What must be true before SMS and voice are turned off, read from your authentication methods policy and from the user data.", rdSub:"Policy read on {0}.", rdSubNA:"Policy not available: checks based on user data only.",
+  c_smsUsers:"Users on SMS or voice only", c_smsUsersY:"{0} accounts would be blocked if SMS were off today.", c_smsUsersN:"Nobody depends on SMS or voice only.",
+  c_adm:"Admins on SMS only", c_admY:"{0} admin accounts: fix first, with a phishing-resistant method.", c_admN:"No admin account depends on SMS.",
+  c_none:"Accounts without an MFA method", c_noneY:"{0} accounts will have to register at next sign-in. Make sure a registration path exists (campaign, TAP).", c_noneN:"Every account has at least one method.",
+  c_auth:"Microsoft Authenticator", c_authOk:"Enabled for {0}.", c_authPart:"Enabled for {0} only: users outside these groups cannot register it.", c_authOff:"Disabled: users have nowhere to go when SMS is off.",
+  c_camp:"Registration campaign (nudge)", c_campOn:"Enabled for {0}: users without Authenticator are prompted at sign-in.", c_campDef:"Microsoft managed: set it to Enabled and target the users still on SMS to control the timing.", c_campOff:"Disabled: enable it and target the users still on SMS.",
+  c_sys:"System-preferred MFA", c_sysOn:"Enabled: users are prompted with their strongest method, not SMS.", c_sysDef:"Microsoft managed (enabled by default).", c_sysOff:"Disabled: users who kept SMS as default keep getting SMS.",
+  c_mig:"Migration to the authentication methods policy", c_migOk:"Migration complete: this policy is the only place where SMS is allowed.", c_migNo:"State: {0}. The legacy MFA and SSPR settings still apply: SMS and voice must also be turned off there (per-user MFA service settings, SSPR methods).",
+  c_tap:"Temporary Access Pass", c_tapOn:"Enabled for {0}: helpdesk can onboard users who lost their phone.", c_tapOff:"Disabled: enable it so helpdesk can onboard users without a working method.",
+  c_fido:"FIDO2 security keys and passkeys", c_fidoOn:"Enabled for {0}: an option for admins and users without a smartphone.", c_fidoOff:"Disabled: no alternative for users without a smartphone.",
+  c_sms:"SMS method", c_smsOn:"Still enabled for {0}{1}. Turn it off on the switch-off date, or earlier group by group by excluding migrated subsidiaries.", c_smsSignin:" SMS sign-in (passwordless SMS) is on.", c_smsOff:"Already off in this policy.",
+  c_voice:"Voice call method", c_voiceOn:"Enabled for {0}: turn it off with SMS, or users simply move from SMS to voice.", c_voiceOff:"Off.",
+  c_fresh:"Data freshness", c_freshTxt:"Microsoft refreshes the registration report every few hours. Last refresh: {0}.",
+  allUsers:"all users", nGroups:"{0} groups", excluded:", minus {0} excluded",
+  rdPlan:`<h2>Suggested sequence</h2><ol class="steps">
+    <li><b>Brief each subsidiary</b> with the CSV of its SMS-only users (page <i>By group</i>, click a group, <i>Export this group</i>). Admins first.</li>
+    <li><b>Enable the registration campaign</b> for Microsoft Authenticator, targeted at a group that holds the users still on SMS.</li>
+    <li><b>Plan the exceptions</b>: Temporary Access Pass for the helpdesk, FIDO2 keys or hardware OTP tokens for users without a smartphone or for shared devices.</li>
+    <li><b>Scan every week</b> and keep the snapshot (page <i>Progress tracking</i>): the burn-down and the status of each group come from these points.</li>
+    <li><b>Switch off group by group</b>: add the subsidiaries that reach zero to the exclusions of the SMS method, then watch the sign-in failures.</li>
+    <li><b>On the switch-off date</b>, disable SMS and voice in the authentication methods policy, and in the legacy MFA and SSPR settings if the migration is not complete.</li></ol>`,
+  tkIntro:"Each scan is kept as a point. Compare with a baseline, rebuild the curve from saved snapshots, export for your reports.",
+  tkSave:"Save this scan", tkSaveSub:"Downloads a JSON snapshot: counters, counts per group, and the IDs of SMS-only accounts (no names). Keep one per week.", tkSaveBtn:"Download snapshot", tkCsvBtn:"KPIs CSV",
+  tkBase:"Baseline", tkLoad:"Load a snapshot", tkClear:"Clear", tkHistOpt:"Pick from history",
+  tkBaseIs:"Baseline: {0}, {1} SMS-only accounts out of {2}.", tkNoBase:"No baseline. The first scan becomes the baseline automatically.", tkOtherTenant:"Warning: taken on another tenant ({0}).",
+  tkImport:"Rebuild the history", tkImportSub:"Select several snapshots at once: each one becomes a point of the burn-down.", tkImportBtn:"Import snapshots", tkHistClear:"Clear history", tkImported:"{0} snapshots imported", tkBadFile:"Not a snapshot of this tool", tkLoaded:"Baseline loaded", tkCleared:"History cleared",
+  tkCmp:"Change since the baseline", tkCmpSub:"{0} → {1}", tkCmpNone:"Load a baseline to compare.", tkKpi:"Indicator", tkBaseCol:"Baseline", tkNowCol:"Now", tkDelta:"Change",
+  tkMoved:"Moved off SMS", tkStill:"Still on SMS only", tkNew:"New on SMS only", tkGoneNote:"{0} more accounts left the scope (deleted, disabled or out of filter).", tkEmpty:"None", tkMore:"and {0} more", tkNoIds:"This baseline has no account IDs (history entry): only counters can be compared.",
+  tkHist:"History", tkHistSub:"Last 104 scans of this tenant, kept in this tab or encrypted on this device.", h_date:"Date", h_n:"In scope", h_sms:"SMS only", h_strong:"Strong", h_src:"Source", h_scan:"Scan", h_file:"Imported",
+  stTitle:"Storage in this browser", stSub:"By default the history and the baseline stay in this tab and disappear when it closes. Remember them on this device to follow progress week after week: they are encrypted with a passphrase you choose.",
+  stSession:"This tab only.", stLocked:"Encrypted data on this device: unlock it to merge it with this tab.", stRemem:"Remembered on this device, encrypted, until {0}.",
+  stRemember:"Remember on this device", stUnlock:"Unlock", stForget:"Forget on this device", stPurge:"Erase data from this browser",
+  stSaved:"Encrypted on this device", stForgot:"Removed from this device", stPurged:"Data erased", stFull:"Browser storage is full", stMigrated:"Old data moved to this tab",
+  pPass:"Passphrase", pConfirm:"Confirm", pOk:"OK", pCancel:"Cancel", pShort:"At least 12 characters", pMismatch:"The two values differ", pWrong:"Wrong passphrase",
+  pRemTitle:"Remember on this device", pRemNote:"The history is encrypted with AES-256-GCM. The passphrase is never stored: without it the data cannot be read.", pUnlockTitle:"Unlock", pUnlockNote:"Passphrase used to remember the data on this device.",
+  deckBuilding:"Building the deck…", deckFail:"The PowerPoint library could not load", deckDone:"Deck downloaded",
+  d_title:"SMS retirement for MFA", d_sub:"Progress report", d_sum:"Summary", d_burn:"Burn-down of SMS-only accounts", d_groups:"Progress by group", d_ready:"Cutover readiness", d_method:"Method", d_page:"{0} / {1}",
+  d_methodTxt:"Source: Microsoft Graph, users and authentication methods registration report (userRegistrationDetails), authentication methods policy. SMS / voice only: the account has a phone method and no Authenticator, OTP, FIDO2, passkey or Windows Hello. SMS by default: a strong method exists but SMS or voice is the default and system-preferred MFA is off. Pace: change of SMS-only accounts per week between scans. Projection: current pace extended to zero.",
+  aboutHtml:`<h2>Why</h2><p>SMS and voice calls are the weakest MFA methods: SIM swap, interception, real-time phishing. Switching them off is easy in the policy, the hard part is knowing who would be locked out on that day, in which subsidiary, and whether the numbers are going down fast enough. This page answers these three questions, scan after scan.</p>
+  <h2>How accounts are classified</h2><table class="mini"><tbody>
+  <tr><td><span class="pill st-fail">SMS / voice only</span></td><td>A phone method (mobile, alternate or office phone) and none of the strong methods below. Blocked when SMS and voice are off.</td></tr>
+  <tr><td><span class="pill st-inv">SMS by default</span></td><td>A strong method exists, but the preferred or default MFA method is SMS or voice and system-preferred MFA is off for the user.</td></tr>
+  <tr><td><span class="pill st-pass">Strong method</span></td><td>Microsoft Authenticator (push or passwordless), software or hardware OTP, FIDO2 key, passkey, Windows Hello for Business, platform credential, external MFA.</td></tr>
+  <tr><td><span class="pill st-na">No MFA method</span></td><td>Nothing registered, or only email and security questions (SSPR only).</td></tr></tbody></table>
+  <h2>Data read</h2><p><code>/users</code> (attributes and <code>signInActivity</code>), <code>/reports/authenticationMethods/userRegistrationDetails</code>, <code>/beta/policies/authenticationMethodsPolicy</code>. Read only, delegated permissions, nothing is written.</p>
+  <h2>Limits</h2><ul><li>Microsoft refreshes the registration report every few hours: a user who registered Authenticator a moment ago may still show as SMS only.</li><li>The <i>mobile phone</i> method covers both SMS and voice: the report cannot tell which one the user picks.</li><li>Before the migration to the authentication methods policy, the legacy per-user MFA and SSPR settings are not readable through Graph.</li><li>A user with both a phone and Authenticator can still pick SMS at sign-in as long as SMS is enabled.</li></ul>
+  <h2>Security</h2><ul><li>Tokens stay in page memory, never in browser storage.</li><li>History and baseline stay in this tab, or encrypted on this device (AES-256-GCM, PBKDF2-SHA256, 310,000 iterations) if you choose to remember them.</li><li>Snapshots contain counters, counts per group and object IDs of SMS-only accounts, no names. The CSV exports do contain names and UPNs: handle them as personal data.</li><li>A Content Security Policy limits connections to <code>login.microsoftonline.com</code> and <code>graph.microsoft.com</code>.</li></ul>`
+},
+fr:{
+  edition:"Lecture seule · s'exécute dans votre navigateur", theme:"Thème", signOut:"Se déconnecter",
+  grpReport:"Rapport", grpSetup:"Configuration", navOverview:"Vue d'ensemble", navGroups:"Par groupe", navUsers:"Utilisateurs", navReady:"Prêts pour la coupure", navTrack:"Suivi de l'avancement", navConnect:"Connexion", navAbout:"À propos",
+  cnTitle:"Connexion à votre tenant", cnIntro:"Connectez-vous avec un compte admin. La page lit les méthodes d'authentification enregistrées par chaque utilisateur, ses attributs société et service, sa dernière connexion et votre stratégie de méthodes d'authentification, puis montre qui dépend encore du SMS avant de le couper. Rien n'est écrit dans votre tenant et rien ne quitte votre navigateur.",
+  cnSignin:"Connexion", cnSigninSub:"Les valeurs sont enregistrées dans ce navigateur uniquement.",
+  fTenant:"ID ou domaine du tenant", fTenantHelp:"GUID ou domaine principal, ex. contoso.onmicrosoft.com",
+  fClient:"ID d'application (client)", fClientHelp:"L'app registration créée pour cette page (voir les étapes à droite).",
+  fRedirect:"URI de redirection à enregistrer", fRedirectHelp:"Ajoutez cette valeur exacte comme URI de redirection Application monopage (SPA).",
+  fDeadline:"Date de coupure du SMS", fDeadlineHelp:"Sert au compte à rebours, à la courbe cible et au rythme nécessaire.",
+  fGroup:"Regrouper par", fGroupHelp:"Attribut qui identifie la filiale ou l'entité. Modifiable après le scan.",
+  fInactive:"Inactif après (jours)", fScope:"Périmètre", fGuests:"Inclure les invités", fDisabled:"Inclure les comptes désactivés",
+  signIn:"Se connecter et analyser", reload:"Relancer l'analyse", demo:"Essayer avec des données d'exemple", copy:"Copier", download:"Télécharger", close:"Fermer", copied:"Copié",
+  reset:"Réinitialiser", csv:"Exporter en CSV", csvUsers:"CSV utilisateurs", deckBtn:"PowerPoint", allGroups:"Voir tous les groupes",
+  steps:[
+    "Centre d'administration Entra → <b>Inscriptions d'applications</b> → <b>Nouvelle inscription</b>. Nom : <code>SMS MFA Tracker</code>, locataire unique.",
+    "<b>Authentification</b> → <b>Ajouter une plateforme</b> → <b>Application monopage</b> → collez l'URI de redirection affichée à gauche.",
+    "<b>Autorisations d'API</b> → Microsoft Graph → <b>Déléguées</b> : <code>AuditLog.Read.All</code>, <code>Directory.Read.All</code> et <code>Policy.Read.All</code>, puis <b>Accorder un consentement administrateur</b>.",
+    "Connectez-vous avec un compte qui a un rôle de lecture : <b>Lecteur général</b>, ou <b>Lecteur de rapports</b> plus <b>Lecteur de sécurité</b>. Le rapport d'inscription et l'activité de connexion demandent Entra ID P1 ou P2.",
+    "Copiez l'<b>ID d'application (client)</b> et l'<b>ID de l'annuaire (locataire)</b> dans le formulaire."
+  ],
+  cnSetup:"Configuration (une fois par tenant)", cnSetupSub:"Pas de secret client : la page utilise le flux code d'autorisation avec PKCE.",
+  stOrg:"Organisation", stUsers:"Utilisateurs, attributs et dernière connexion", stReg:"Méthodes d'authentification enregistrées", stPol:"Stratégie de méthodes d'authentification",
+  errAuth:"Échec de la connexion : {0}", errExpired:"Votre session a expiré. Reconnectez-vous pour relancer l'analyse.", errGraph:"Erreur Graph : {0}",
+  errReg:"Le rapport d'inscription est illisible ({0}). Il faut le consentement AuditLog.Read.All, le rôle Lecteur de rapports, Lecteur de sécurité ou Lecteur général, et Entra ID P1 ou P2.",
+  errSignNA:"L'activité de connexion n'est pas disponible ({0}) : impossible de repérer les comptes inactifs.", errPolNA:"La stratégie de méthodes d'authentification n'est pas disponible ({0}) : les contrôles ne s'appuient que sur les données utilisateurs. Vérifiez le consentement Policy.Read.All.",
+  needCfg:"Renseignez d'abord le tenant et l'ID client.",
+  demoOn:"Données d'exemple : un tenant fictif pour explorer la page, avec 12 semaines d'historique.", demoExit:"Quitter la démo",
+  ovIntro:"{0} comptes dans le périmètre, rapport Microsoft actualisé le {1}. Analyse du {2}.",
+  cat_sms:"SMS / appel uniquement", cat_smsdef:"SMS par défaut", cat_ok:"Méthode forte", cat_none:"Aucune méthode MFA",
+  catd_sms:"Le téléphone est leur seule méthode MFA : bloqués à la coupure", catd_smsdef:"Ont une méthode forte, mais SMS ou appel par défaut", catd_ok:"Authenticator, OTP, FIDO2, passkey ou Windows Hello", catd_none:"Rien d'enregistré pour l'instant",
+  k_n:"Comptes dans le périmètre", k_sms:"SMS / appel uniquement", k_smsdef:"SMS par défaut", k_none:"Aucune méthode MFA", k_strong:"Méthode forte", k_phish:"Résistant au phishing", k_admSms:"Admins en SMS seul", k_inactSms:"SMS seul et inactifs",
+  kf_sms:"{0} des comptes du périmètre", kf_strong:"{0} de couverture", kf_smsdef:"changer la méthode par défaut", kf_none:"inscription à la prochaine connexion", kf_admSms:"priorité : méthode anti-phishing", kf_inactSms:"à vérifier avant relance : aucune connexion depuis {0} jours",
+  cdLeft:"{0} jours restants", cdNoDl:"Aucune date de coupure", cdSetDl:"Définir la date", cdPast:"Date dépassée depuis {0} jours", cdDone:"Plus personne en SMS seul",
+  cdNeed:"Rythme nécessaire", cdPace:"Rythme actuel", cdProj:"Fin projetée", perWeek:"{0} / semaine", na:"—",
+  st_ontrack:"Dans les temps", st_risk:"À risque", st_late:"En retard", st_done:"Terminé", st_nodl:"Pas de date", st_unknown:"Historique insuffisant", st_na:"Pas de référence",
+  stx_ontrack:"Au rythme actuel, les derniers utilisateurs en SMS seul basculent avant le {0}.", stx_risk:"Le rythme actuel termine vers le {0}, après la date : il faut accélérer un peu.", stx_late:"Au rythme actuel, il restera des utilisateurs en SMS seul le {0}.",
+  stx_lateNoProj:"Le nombre d'utilisateurs en SMS seul ne baisse pas.", stx_done:"Chaque compte du périmètre a une méthode forte ou aucun téléphone.", stx_nodl:"Définissez la date de coupure dans la page Connexion pour avoir une cible et un rythme.", stx_unknown:"Relancez une analyse dans quelques jours pour mesurer le rythme. D'ici là : {0} utilisateurs à faire basculer par semaine.",
+  bdTitle:"Burn-down : comptes en SMS seul", bdSub:"Chaque analyse ajoute un point. Cible : zéro à la date de coupure.", bdActual:"SMS seul", bdTarget:"Cible", bdProj:"Projection", bdDeadline:"Coupure", bdToday:"Aujourd'hui", bdEmpty:"Un seul point : relancez plus tard pour voir la courbe.",
+  topTitle:"Groupes avec le plus d'utilisateurs en SMS seul ({0})", topSub:"Cliquez sur un groupe pour voir ses utilisateurs.", distTitle:"Où en sont les comptes", distSub:"Part de chaque catégorie, tous les comptes du périmètre.",
+  g_group:"Groupe", g_n:"Comptes", g_sms:"SMS seul", g_pct:"% SMS seul", g_strong:"Forte", g_smsdef:"SMS défaut", g_none:"Aucune", g_delta:"Depuis la référence", g_pace:"Statut", g_bar:"Avancement",
+  gf_companyName:"Société (companyName)", gf_domain:"Domaine de l'UPN", gf_department:"Service", gf_country:"Pays", gf_usageLocation:"Emplacement d'utilisation",
+  grIntro:"{0} groupes par {1}. Le statut compare le rythme depuis la référence au rythme nécessaire pour atteindre zéro le {2}.", grIntroNoDl:"{0} groupes par {1}.",
+  gSearchPh:"Rechercher un groupe", gCount:"{0} groupes", sortSms:"Tri : utilisateurs en SMS seul", sortPct:"Tri : % SMS seul", sortN:"Tri : comptes", sortName:"Tri : nom",
+  emptyVal:"(vide)", otherVal:"(autres)",
+  usIntro:"Chaque compte du périmètre avec ses méthodes enregistrées. Exportez la liste filtrée pour briefer chaque filiale.",
+  uSearchPh:"Rechercher un nom, un UPN ou une méthode", uCount:"{0} sur {1}", more:"Afficher {0} de plus",
+  fCatAll:"Toutes les catégories", fGrpAll:"Tous les groupes", fActAll:"Toute activité", fActOn:"Actifs", fActOff:"Inactifs", fActNever:"Jamais connectés", fAdmAll:"Admins et utilisateurs", fAdmY:"Admins uniquement",
+  u_user:"Utilisateur", u_group:"Groupe", u_cat:"Catégorie", u_methods:"Méthodes enregistrées", u_default:"Par défaut", u_last:"Dernière connexion",
+  admin:"Admin", guest:"Invité", disabled:"Désactivé", inactive:"Inactif", never:"Jamais", sysPref:"Préférée par le système",
+  flyMethods:"Méthodes enregistrées", flyReco:"Que faire", flyFacts:"Compte", flyUsers:"Comptes encore en SMS ou sans méthode", flyGroupCsv:"Exporter ce groupe",
+  f_upn:"UPN", f_group:"Groupe", f_company:"Société", f_dept:"Service", f_country:"Pays", f_last:"Dernière connexion", f_default:"Méthode par défaut", f_sysPref:"MFA préférée par le système", f_sspr:"Inscrit au SSPR", f_admin:"Rôle admin", f_reg:"Données d'inscription", yes:"Oui", no:"Non",
+  r_sms:"Enregistrer Microsoft Authenticator, ou une clé FIDO2 ou une passkey, avant le {0}. Aujourd'hui ce compte ne fait le MFA que par SMS ou appel : il sera bloqué dès la coupure du SMS.", r_smsNoDl:"Enregistrer Microsoft Authenticator, ou une clé FIDO2 ou une passkey. Aujourd'hui ce compte ne fait le MFA que par SMS ou appel.",
+  r_admin:"Compte admin : utiliser une méthode résistante au phishing (clé FIDO2, passkey, Windows Hello) plutôt que la notification Authenticator.", r_inact:"Aucune connexion depuis {0} jours : vérifier si le compte sert encore avant de relancer l'utilisateur.", r_never:"Jamais connecté : vérifier si le compte sert encore.",
+  r_smsdef:"A une méthode forte, mais le SMS ou l'appel est la méthode par défaut : changer la méthode par défaut dans Mes connexions ou activer la MFA préférée par le système. Rien ne bloque le jour de la coupure.", r_none:"Aucune méthode MFA : l'utilisateur devra s'inscrire à la prochaine demande. Délivrer un Temporary Access Pass s'il n'a pas de smartphone.", r_ok:"Prêt pour la coupure.", r_noPhoneDev:"Pas de smartphone ? Une clé FIDO2 ou un jeton OTP matériel conviennent aussi.",
+  rdChecks:"Contrôles", rdIntro:"Ce qui doit être vrai avant de couper le SMS et l'appel, lu dans votre stratégie de méthodes d'authentification et dans les données utilisateurs.", rdSub:"Stratégie lue le {0}.", rdSubNA:"Stratégie indisponible : contrôles basés uniquement sur les données utilisateurs.",
+  c_smsUsers:"Utilisateurs en SMS ou appel uniquement", c_smsUsersY:"{0} comptes seraient bloqués si le SMS était coupé aujourd'hui.", c_smsUsersN:"Personne ne dépend uniquement du SMS ou de l'appel.",
+  c_adm:"Admins en SMS seul", c_admY:"{0} comptes admin : à traiter en premier, avec une méthode résistante au phishing.", c_admN:"Aucun compte admin ne dépend du SMS.",
+  c_none:"Comptes sans méthode MFA", c_noneY:"{0} comptes devront s'inscrire à la prochaine connexion. Vérifiez qu'un chemin d'inscription existe (campagne, TAP).", c_noneN:"Chaque compte a au moins une méthode.",
+  c_auth:"Microsoft Authenticator", c_authOk:"Activé pour {0}.", c_authPart:"Activé pour {0} seulement : les utilisateurs hors de ces groupes ne peuvent pas l'enregistrer.", c_authOff:"Désactivé : les utilisateurs n'ont aucune alternative quand le SMS est coupé.",
+  c_camp:"Campagne d'inscription (nudge)", c_campOn:"Activée pour {0} : les utilisateurs sans Authenticator sont invités à l'enregistrer à la connexion.", c_campDef:"Gérée par Microsoft : passez-la à Activé et ciblez les utilisateurs encore en SMS pour maîtriser le calendrier.", c_campOff:"Désactivée : activez-la et ciblez les utilisateurs encore en SMS.",
+  c_sys:"MFA préférée par le système", c_sysOn:"Activée : les utilisateurs reçoivent leur méthode la plus forte, pas le SMS.", c_sysDef:"Gérée par Microsoft (activée par défaut).", c_sysOff:"Désactivée : ceux qui ont gardé le SMS par défaut continuent de recevoir des SMS.",
+  c_mig:"Migration vers la stratégie de méthodes d'authentification", c_migOk:"Migration terminée : cette stratégie est le seul endroit où le SMS est autorisé.", c_migNo:"État : {0}. Les anciens paramètres MFA et SSPR s'appliquent encore : le SMS et l'appel doivent aussi y être coupés (paramètres du service MFA par utilisateur, méthodes SSPR).",
+  c_tap:"Temporary Access Pass", c_tapOn:"Activé pour {0} : le support peut réinscrire les utilisateurs qui ont perdu leur téléphone.", c_tapOff:"Désactivé : activez-le pour que le support puisse réinscrire les utilisateurs sans méthode valide.",
+  c_fido:"Clés de sécurité FIDO2 et passkeys", c_fidoOn:"Activé pour {0} : une option pour les admins et les utilisateurs sans smartphone.", c_fidoOff:"Désactivé : aucune alternative pour les utilisateurs sans smartphone.",
+  c_sms:"Méthode SMS", c_smsOn:"Encore activée pour {0}{1}. Coupez-la à la date prévue, ou avant groupe par groupe en excluant les filiales migrées.", c_smsSignin:" La connexion par SMS (sans mot de passe) est activée.", c_smsOff:"Déjà coupée dans cette stratégie.",
+  c_voice:"Méthode appel vocal", c_voiceOn:"Activée pour {0} : coupez-la avec le SMS, sinon les utilisateurs passent simplement du SMS à l'appel.", c_voiceOff:"Coupée.",
+  c_fresh:"Fraîcheur des données", c_freshTxt:"Microsoft actualise le rapport d'inscription toutes les quelques heures. Dernière actualisation : {0}.",
+  allUsers:"tous les utilisateurs", nGroups:"{0} groupes", excluded:", moins {0} exclus",
+  rdPlan:`<h2>Séquence proposée</h2><ol class="steps">
+    <li><b>Briefer chaque filiale</b> avec le CSV de ses utilisateurs en SMS seul (page <i>Par groupe</i>, clic sur un groupe, <i>Exporter ce groupe</i>). Les admins d'abord.</li>
+    <li><b>Activer la campagne d'inscription</b> Microsoft Authenticator, ciblée sur un groupe qui contient les utilisateurs encore en SMS.</li>
+    <li><b>Prévoir les exceptions</b> : Temporary Access Pass pour le support, clés FIDO2 ou jetons OTP matériels pour les utilisateurs sans smartphone ou sur postes partagés.</li>
+    <li><b>Analyser chaque semaine</b> et garder le snapshot (page <i>Suivi de l'avancement</i>) : le burn-down et le statut de chaque groupe viennent de ces points.</li>
+    <li><b>Couper groupe par groupe</b> : ajouter les filiales arrivées à zéro aux exclusions de la méthode SMS, puis surveiller les échecs de connexion.</li>
+    <li><b>À la date de coupure</b>, désactiver le SMS et l'appel dans la stratégie de méthodes d'authentification, et dans les anciens paramètres MFA et SSPR si la migration n'est pas terminée.</li></ol>`,
+  tkIntro:"Chaque analyse est gardée comme un point. Comparez à une référence, reconstruisez la courbe à partir des snapshots sauvegardés, exportez pour vos reportings.",
+  tkSave:"Sauvegarder cette analyse", tkSaveSub:"Télécharge un snapshot JSON : compteurs, comptages par groupe et ID des comptes en SMS seul (aucun nom). Gardez-en un par semaine.", tkSaveBtn:"Télécharger le snapshot", tkCsvBtn:"CSV des KPI",
+  tkBase:"Référence", tkLoad:"Charger un snapshot", tkClear:"Effacer", tkHistOpt:"Choisir dans l'historique",
+  tkBaseIs:"Référence : {0}, {1} comptes en SMS seul sur {2}.", tkNoBase:"Pas de référence. La première analyse devient la référence automatiquement.", tkOtherTenant:"Attention : prise sur un autre tenant ({0}).",
+  tkImport:"Reconstruire l'historique", tkImportSub:"Sélectionnez plusieurs snapshots d'un coup : chacun devient un point du burn-down.", tkImportBtn:"Importer des snapshots", tkHistClear:"Vider l'historique", tkImported:"{0} snapshots importés", tkBadFile:"Ce n'est pas un snapshot de cet outil", tkLoaded:"Référence chargée", tkCleared:"Historique vidé",
+  tkCmp:"Évolution depuis la référence", tkCmpSub:"{0} → {1}", tkCmpNone:"Chargez une référence pour comparer.", tkKpi:"Indicateur", tkBaseCol:"Référence", tkNowCol:"Maintenant", tkDelta:"Évolution",
+  tkMoved:"Sortis du SMS", tkStill:"Toujours en SMS seul", tkNew:"Nouveaux en SMS seul", tkGoneNote:"{0} autres comptes sont sortis du périmètre (supprimés, désactivés ou hors filtre).", tkEmpty:"Aucun", tkMore:"et {0} de plus", tkNoIds:"Cette référence n'a pas les ID des comptes (entrée d'historique) : seuls les compteurs sont comparables.",
+  tkHist:"Historique", tkHistSub:"104 dernières analyses de ce tenant, gardées dans cet onglet ou chiffrées sur cet appareil.", h_date:"Date", h_n:"Périmètre", h_sms:"SMS seul", h_strong:"Forte", h_src:"Source", h_scan:"Analyse", h_file:"Importé",
+  stTitle:"Stockage dans ce navigateur", stSub:"Par défaut, l'historique et la référence restent dans cet onglet et disparaissent à sa fermeture. Mémorisez-les sur cet appareil pour suivre l'avancement semaine après semaine : ils sont chiffrés avec une phrase secrète que vous choisissez.",
+  stSession:"Cet onglet uniquement.", stLocked:"Données chiffrées sur cet appareil : déverrouillez-les pour les fusionner avec cet onglet.", stRemem:"Mémorisé sur cet appareil, chiffré, jusqu'au {0}.",
+  stRemember:"Mémoriser sur cet appareil", stUnlock:"Déverrouiller", stForget:"Oublier sur cet appareil", stPurge:"Effacer les données de ce navigateur",
+  stSaved:"Chiffré sur cet appareil", stForgot:"Retiré de cet appareil", stPurged:"Données effacées", stFull:"Le stockage du navigateur est plein", stMigrated:"Anciennes données déplacées dans cet onglet",
+  pPass:"Phrase secrète", pConfirm:"Confirmation", pOk:"OK", pCancel:"Annuler", pShort:"Au moins 12 caractères", pMismatch:"Les deux valeurs diffèrent", pWrong:"Phrase secrète incorrecte",
+  pRemTitle:"Mémoriser sur cet appareil", pRemNote:"L'historique est chiffré en AES-256-GCM. La phrase secrète n'est jamais stockée : sans elle les données sont illisibles.", pUnlockTitle:"Déverrouiller", pUnlockNote:"Phrase secrète utilisée pour mémoriser les données sur cet appareil.",
+  deckBuilding:"Création de la présentation…", deckFail:"La bibliothèque PowerPoint n'a pas pu se charger", deckDone:"Présentation téléchargée",
+  d_title:"Fin du SMS pour le MFA", d_sub:"Point d'avancement", d_sum:"Synthèse", d_burn:"Burn-down des comptes en SMS seul", d_groups:"Avancement par groupe", d_ready:"Prêts pour la coupure", d_method:"Méthode", d_page:"{0} / {1}",
+  d_methodTxt:"Source : Microsoft Graph, utilisateurs et rapport d'inscription des méthodes d'authentification (userRegistrationDetails), stratégie de méthodes d'authentification. SMS / appel uniquement : le compte a une méthode téléphone et ni Authenticator, ni OTP, ni FIDO2, ni passkey, ni Windows Hello. SMS par défaut : une méthode forte existe mais le SMS ou l'appel est la méthode par défaut et la MFA préférée par le système est désactivée. Rythme : évolution du nombre de comptes en SMS seul par semaine entre les analyses. Projection : rythme actuel prolongé jusqu'à zéro.",
+  aboutHtml:`<h2>Pourquoi</h2><p>Le SMS et l'appel vocal sont les méthodes MFA les plus faibles : SIM swap, interception, phishing en temps réel. Les couper est simple dans la stratégie, le plus dur est de savoir qui sera bloqué ce jour-là, dans quelle filiale, et si les chiffres baissent assez vite. Cette page répond à ces trois questions, analyse après analyse.</p>
+  <h2>Comment les comptes sont classés</h2><table class="mini"><tbody>
+  <tr><td><span class="pill st-fail">SMS / appel uniquement</span></td><td>Une méthode téléphone (mobile, secondaire ou bureau) et aucune des méthodes fortes ci-dessous. Bloqué quand le SMS et l'appel sont coupés.</td></tr>
+  <tr><td><span class="pill st-inv">SMS par défaut</span></td><td>Une méthode forte existe, mais la méthode MFA préférée ou par défaut est le SMS ou l'appel et la MFA préférée par le système est désactivée pour l'utilisateur.</td></tr>
+  <tr><td><span class="pill st-pass">Méthode forte</span></td><td>Microsoft Authenticator (notification ou sans mot de passe), OTP logiciel ou matériel, clé FIDO2, passkey, Windows Hello for Business, platform credential, MFA externe.</td></tr>
+  <tr><td><span class="pill st-na">Aucune méthode MFA</span></td><td>Rien d'enregistré, ou seulement e-mail et questions de sécurité (SSPR uniquement).</td></tr></tbody></table>
+  <h2>Données lues</h2><p><code>/users</code> (attributs et <code>signInActivity</code>), <code>/reports/authenticationMethods/userRegistrationDetails</code>, <code>/beta/policies/authenticationMethodsPolicy</code>. Lecture seule, autorisations déléguées, rien n'est écrit.</p>
+  <h2>Limites</h2><ul><li>Microsoft actualise le rapport d'inscription toutes les quelques heures : un utilisateur qui vient d'enregistrer Authenticator peut encore apparaître en SMS seul.</li><li>La méthode <i>téléphone mobile</i> couvre le SMS et l'appel : le rapport ne dit pas lequel l'utilisateur choisit.</li><li>Avant la migration vers la stratégie de méthodes d'authentification, les anciens paramètres MFA par utilisateur et SSPR ne sont pas lisibles par Graph.</li><li>Un utilisateur qui a un téléphone et Authenticator peut encore choisir le SMS à la connexion tant que le SMS est activé.</li></ul>
+  <h2>Sécurité</h2><ul><li>Les jetons restent en mémoire de la page, jamais dans le stockage du navigateur.</li><li>L'historique et la référence restent dans cet onglet, ou chiffrés sur cet appareil (AES-256-GCM, PBKDF2-SHA256, 310 000 itérations) si vous choisissez de les mémoriser.</li><li>Les snapshots contiennent des compteurs, des comptages par groupe et les ID d'objet des comptes en SMS seul, aucun nom. Les exports CSV contiennent des noms et des UPN : traitez-les comme des données personnelles.</li><li>Une Content Security Policy limite les connexions à <code>login.microsoftonline.com</code> et <code>graph.microsoft.com</code>.</li></ul>`
+}};
+
+/* ---------------- state ---------------- */
+let LANG = LS.get("lang", (navigator.language || "en").toLowerCase().startsWith("fr") ? "fr" : "en");
+const t = (k, ...a) => { let s = (T[LANG][k] ?? T.en[k] ?? k); if(typeof s !== "string") return s; a.forEach((v, i) => s = s.replace(new RegExp("\\{" + i + "\\}", "g"), v)); return s; };
+const loc = () => LANG === "fr" ? "fr-FR" : "en-GB";
+const fmtDate = d => d ? new Date(d).toLocaleDateString(loc(), {year:"numeric", month:"short", day:"numeric"}) : "—";
+const fmtDT = d => d ? new Date(d).toLocaleString(loc(), {year:"numeric", month:"short", day:"numeric", hour:"2-digit", minute:"2-digit"}) : "—";
+const fmtN = n => (n ?? 0).toLocaleString(loc());
+const pct = (a, b) => b ? Math.round(a / b * 1000) / 10 : 0;
+const fmtPct = v => LANG === "fr" ? v.toLocaleString("fr-FR") + " %" : v + "%";
+const pill = (cls, txt) => `<span class="pill ${cls}">${esc(txt)}</span>`;
+const stamp = () => new Date().toISOString().slice(0, 10);
+const slug = s => String(s || "tenant").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "tenant";
+
+const S = {
+  cfg:Object.assign({tenant:"", clientId:"", groupBy:"companyName", deadline:"", inactive:90, guests:false, disabled:false}, LS.get("cfg", {}) || {}),
+  raw:null, U:[], K:null, base:null, view:"connect",
+  uq:"", uf:{cat:"", grp:"", act:"", adm:""}, ulim:200, gq:"", gsort:"sms", demoDl:""
+};
+
+/* ---------------- method classification ---------------- */
+const PHONE = new Set(["mobilePhone", "alternateMobilePhone", "officePhone"]);
+const PHISH = m => /^passKey/i.test(m) || ["fido2SecurityKey", "windowsHelloForBusiness", "macOsSecureEnclaveKey", "platformCredential"].includes(m);
+const STRONG = m => PHISH(m) || ["microsoftAuthenticatorPush", "microsoftAuthenticatorPasswordless", "softwareOneTimePasscode", "hardwareOneTimePasscode", "externalAuthMethod"].includes(m);
+const PHONEPREF = new Set(["sms", "voiceMobile", "voiceAlternateMobile", "voiceOffice", "mobilePhone", "alternateMobilePhone", "officePhone"]);
+const MNAME = {mobilePhone:"SMS / voice", alternateMobilePhone:"Alt. phone", officePhone:"Office phone", microsoftAuthenticatorPush:"Authenticator", microsoftAuthenticatorPasswordless:"Authenticator passwordless",
+  softwareOneTimePasscode:"Software OTP", hardwareOneTimePasscode:"Hardware OTP", fido2SecurityKey:"FIDO2", windowsHelloForBusiness:"Windows Hello", macOsSecureEnclaveKey:"macOS Secure Enclave", platformCredential:"Platform credential",
+  email:"Email", securityQuestion:"Security questions", temporaryAccessPass:"TAP", appPassword:"App password", externalAuthMethod:"External MFA", voice:"Voice",
+  sms:"SMS", voiceMobile:"Voice (mobile)", voiceAlternateMobile:"Voice (alt.)", voiceOffice:"Voice (office)", push:"Authenticator", oath:"OTP"};
+const mName = m => /^passKey/i.test(m) ? "Passkey" : (MNAME[m] || m);
+const mTag = m => `<span class="tag ${PHONE.has(m) ? "bad" : STRONG(m) ? "ok" : ""}">${esc(mName(m))}</span>`;
+function categorize(u){
+  const hasPhone = u.methods.some(m => PHONE.has(m)), strong = u.methods.some(STRONG);
+  if(!strong) return hasPhone ? "sms" : "none";
+  const pref = u.pref && u.pref !== "none" ? u.pref : u.def;
+  if(hasPhone && !u.sysPref && PHONEPREF.has(pref)) return "smsdef";
+  return "ok";
+}
+const CATS = ["sms", "smsdef", "none", "ok"];
+const CATCLS = {sms:"st-fail", smsdef:"st-inv", ok:"st-pass", none:"st-na"};
+const CATCOL = {sms:"var(--fail)", smsdef:"var(--inv)", ok:"var(--pass)", none:"var(--na)"};
+const catPill = c => pill(CATCLS[c], t("cat_" + c));
+const defName = u => { const p = u.pref && u.pref !== "none" ? u.pref : u.def; return p && p !== "none" ? mName(p) : "—"; };
+
+/* ---------------- grouping ---------------- */
+const GFIELDS = ["companyName", "domain", "department", "country", "usageLocation", ...Array.from({length:15}, (_, i) => "ext" + (i + 1))];
+const EMPTY = "\u0000empty", OTHER = "\u0000other";
+const gLabel = f => f.startsWith("ext") ? "extensionAttribute" + f.slice(3) : t("gf_" + f);
+const gShow = v => v === EMPTY ? t("emptyVal") : v === OTHER ? t("otherVal") : v;
+function gk(u, f){
+  let v;
+  if(f === "domain") v = (u.upn.split("@")[1] || "").toLowerCase();
+  else if(f.startsWith("ext")) v = u.ext?.[f.slice(3)] || "";
+  else v = u[{companyName:"company", department:"dept", country:"country", usageLocation:"usage"}[f]] || "";
+  v = String(v).trim(); return v || EMPTY;
+}
+
+/* ---------------- KPIs & aggregates ---------------- */
+function kpisOf(L, catOf = u => u.cat){
+  const k = {n:L.length, sms:0, smsdef:0, none:0, ok:0, strong:0, phish:0, admSms:0, inactSms:0};
+  for(const u of L){ const c = catOf(u); k[c]++; if(c === "ok" || c === "smsdef") k.strong++; if(u.phish && c !== "sms" && c !== "none") k.phish++;
+    if(c === "sms"){ if(u.admin) k.admSms++; if(u.inactive) k.inactSms++; } }
+  return k;
+}
+function aggGroups(L, catOf = u => u.cat){
+  const out = {};
+  for(const f of GFIELDS){
+    const m = new Map();
+    for(const u of L){ const v = gk(u, f); let e = m.get(v); if(!e){ e = {n:0, sms:0, smsdef:0, none:0, ok:0}; m.set(v, e); } e.n++; e[catOf(u)]++; }
+    if(f.startsWith("ext") && m.size === 1 && m.has(EMPTY)) continue;
+    let arr = [...m.entries()].sort((a, b) => b[1].n - a[1].n);
+    if(arr.length > 400){ const rest = {n:0, sms:0, smsdef:0, none:0, ok:0}; arr.slice(399).forEach(([, e]) => Object.keys(rest).forEach(k => rest[k] += e[k])); arr = arr.slice(0, 399).concat([[OTHER, rest]]); }
+    out[f] = Object.fromEntries(arr);
+  }
+  return out;
+}
+function evaluate(){
+  if(!S.raw){ S.U = []; S.K = null; return; }
+  const cut = Date.now() - S.cfg.inactive * DAY;
+  S.U = S.raw.users.filter(u => (S.cfg.guests || u.type !== "Guest") && (S.cfg.disabled || u.enabled));
+  for(const u of S.U){ u.cat = categorize(u); u.phish = u.methods.some(PHISH); u.inactive = S.raw.signOk ? (!u.last || new Date(u.last).getTime() < cut) : false; }
+  S.K = kpisOf(S.U);
+}
+
+/* ---------------- deadline, trend, pace ---------------- */
+function deadline(){
+  const s = S.cfg.deadline || (S.raw?.demo ? S.demoDl : "");
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ""); if(!m) return null;
+  return new Date(+m[1], +m[2] - 1, +m[3], 23, 59).getTime();
+}
+function trend(){
+  const pts = histGet().map(h => ({d:new Date(h.takenAt).getTime(), v:h.kpis.sms}));
+  if(S.raw){ const d = new Date(S.raw.scannedAt).getTime(); const i = pts.findIndex(p => p.d === d); if(i >= 0) pts[i].v = S.K.sms; else pts.push({d, v:S.K.sms}); }
+  pts.sort((a, b) => a.d - b.d);
+  const last = pts[pts.length - 1], cur = S.K ? S.K.sms : 0;
+  const recent = last ? pts.filter(p => p.d >= last.d - 180 * DAY) : [];
+  let slope = null;
+  if(recent.length >= 2 && recent[recent.length - 1].d - recent[0].d >= 6 * DAY){
+    const n = recent.length, mx = recent.reduce((s, p) => s + p.d / DAY, 0) / n, my = recent.reduce((s, p) => s + p.v, 0) / n;
+    let num = 0, den = 0; recent.forEach(p => { num += (p.d / DAY - mx) * (p.v - my); den += (p.d / DAY - mx) ** 2; });
+    slope = den ? num / den : null; // users per day
+  }
+  const D = deadline(), left = D ? Math.ceil((D - Date.now()) / DAY) : null;
+  const need = D && left > 0 ? cur / (left / 7) : null, pace = slope !== null ? -slope * 7 : null;
+  const proj = slope !== null && slope < 0 && last ? last.d + last.v / -slope * DAY : null;
+  let st;
+  if(cur === 0) st = "done"; else if(!D) st = "nodl"; else if(left <= 0) st = "late";
+  else if(slope === null) st = "unknown"; else if(proj === null) st = "late";
+  else st = proj <= D ? "ontrack" : (pace >= need * 0.75 ? "risk" : "late");
+  return {pts, slope, pace, need, proj, left, D, st, cur};
+}
+const ST_CLS = {ontrack:"st-pass", done:"st-pass", risk:"st-inv", late:"st-fail", nodl:"st-na", unknown:"st-na", na:"st-na"};
+function statusText(T0){
+  if(T0.st === "ontrack") return t("stx_ontrack", fmtDate(T0.D));
+  if(T0.st === "risk") return t("stx_risk", fmtDate(T0.proj));
+  if(T0.st === "late") return T0.proj ? t("stx_late", fmtDate(T0.D)) : t("stx_lateNoProj");
+  if(T0.st === "unknown") return t("stx_unknown", fmtN(Math.ceil(T0.need || 0)));
+  return t("stx_" + T0.st);
+}
+/* group status: pace since the baseline vs pace needed */
+function groupStatus(now, base){
+  const D = deadline();
+  if(!now.sms) return "done";
+  if(!D) return "nodl";
+  if(D <= Date.now()) return "late";
+  if(!base || !S.base) return "na";
+  const weeks = (new Date(S.raw.scannedAt) - new Date(S.base.takenAt)) / WEEK;
+  if(weeks < 0.9) return "unknown";
+  const pace = (base.sms - now.sms) / weeks, need = now.sms / ((D - Date.now()) / WEEK);
+  return pace >= need ? "ontrack" : pace >= need * 0.75 ? "risk" : "late";
+}
+
+/* ---------------- burn-down chart (SVG, also rasterized for the deck) ---------------- */
+const PAL_PAGE = {actual:"var(--brand)", target:"var(--text-3)", proj:"var(--inv)", dl:"var(--fail)", grid:"var(--stroke)", text:"var(--text-2)", today:"var(--stroke-2)", bg:"transparent"};
+const PAL_DECK = {actual:"#0F6CBD", target:"#8A8A8A", proj:"#C27C0E", dl:"#C50F1F", grid:"#E6E6E6", text:"#616161", today:"#BDBDBD", bg:"#FFFFFF"};
+function niceMax(v){ const p = 10 ** Math.floor(Math.log10(v)); for(const m of [1, 2, 2.5, 5, 10]) if(m * p >= v) return m * p; return 10 * p; }
+function burnSvg(T0, pal, W = 960, H = 320){
+  const pts = T0.pts; if(!pts.length) return "";
+  const P = {l:56, r:20, t:34, b:30}, font = "font-family:Segoe UI,system-ui,sans-serif";
+  const x0 = Math.min(pts[0].d, Date.now() - 14 * DAY);
+  let x1 = Math.max(Date.now() + 21 * DAY, T0.D || 0);
+  if(T0.proj) x1 = Math.max(x1, Math.min(T0.proj + 7 * DAY, (T0.D || Date.now()) + 120 * DAY));
+  const ymax = niceMax(Math.max(1, ...pts.map(p => p.v)) * 1.08);
+  const X = d => P.l + (d - x0) / (x1 - x0) * (W - P.l - P.r), Y = v => P.t + (1 - v / ymax) * (H - P.t - P.b);
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(t("bdTitle"))}" style="${font}">`;
+  if(pal.bg !== "transparent") s += `<rect width="${W}" height="${H}" style="fill:${pal.bg}"/>`;
+  for(let i = 0; i <= 4; i++){ const v = ymax * i / 4, y = Y(v).toFixed(1);
+    s += `<line x1="${P.l}" x2="${W - P.r}" y1="${y}" y2="${y}" style="stroke:${pal.grid};stroke-width:1"/><text x="${P.l - 8}" y="${+y + 4}" text-anchor="end" style="fill:${pal.text};font-size:11px">${fmtN(Math.round(v))}</text>`; }
+  const months = []; const dd = new Date(x0); dd.setDate(1); dd.setMonth(dd.getMonth() + 1); dd.setHours(0, 0, 0, 0);
+  while(dd.getTime() <= x1){ months.push(dd.getTime()); dd.setMonth(dd.getMonth() + 1); }
+  const step = Math.ceil(months.length / 8) || 1;
+  months.forEach((m, i) => { if(i % step) return; const x = X(m).toFixed(1);
+    s += `<line x1="${x}" x2="${x}" y1="${H - P.b}" y2="${H - P.b + 4}" style="stroke:${pal.text}"/><text x="${x}" y="${H - P.b + 17}" text-anchor="middle" style="fill:${pal.text};font-size:11px">${esc(new Date(m).toLocaleDateString(loc(), {month:"short", year:"2-digit"}))}</text>`; });
+  const tx = X(Date.now()).toFixed(1);
+  s += `<line x1="${tx}" x2="${tx}" y1="${P.t}" y2="${H - P.b}" style="stroke:${pal.today};stroke-dasharray:2 3"/><text x="${tx}" y="${P.t - 6}" text-anchor="middle" style="fill:${pal.text};font-size:10px">${esc(t("bdToday"))}</text>`;
+  if(T0.D){ const dx = X(T0.D).toFixed(1);
+    s += `<line x1="${X(pts[0].d).toFixed(1)}" y1="${Y(pts[0].v).toFixed(1)}" x2="${dx}" y2="${Y(0).toFixed(1)}" style="stroke:${pal.target};stroke-width:1.5;stroke-dasharray:6 5"/>`;
+    s += `<line x1="${dx}" x2="${dx}" y1="${P.t}" y2="${H - P.b}" style="stroke:${pal.dl};stroke-width:1.5"/><text x="${dx}" y="${P.t - 6}" text-anchor="${+dx > W - 140 ? "end" : "middle"}" style="fill:${pal.dl};font-size:10px;font-weight:600">${esc(t("bdDeadline") + " " + fmtDate(T0.D))}</text>`; }
+  const last = pts[pts.length - 1];
+  if(T0.slope !== null && last.v > 0){
+    let ex = T0.proj && T0.proj <= x1 ? T0.proj : x1, ev = T0.proj && T0.proj <= x1 ? 0 : Math.max(0, last.v + T0.slope * (x1 - last.d) / DAY);
+    s += `<line x1="${X(last.d).toFixed(1)}" y1="${Y(last.v).toFixed(1)}" x2="${X(ex).toFixed(1)}" y2="${Y(ev).toFixed(1)}" style="stroke:${pal.proj};stroke-width:2;stroke-dasharray:2 4;stroke-linecap:round"/>`;
+  }
+  if(pts.length > 1) s += `<polyline points="${pts.map(p => X(p.d).toFixed(1) + "," + Y(p.v).toFixed(1)).join(" ")}" style="fill:none;stroke:${pal.actual};stroke-width:2.5;stroke-linejoin:round"/>`;
+  pts.forEach(p => s += `<circle cx="${X(p.d).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="3.5" style="fill:${pal.actual}"><title>${esc(fmtDate(p.d) + " · " + fmtN(p.v))}</title></circle>`);
+  const lg = [[t("bdActual"), pal.actual, ""], [t("bdTarget"), pal.target, "6 5"], [t("bdProj"), pal.proj, "2 4"]];
+  let lx = P.l + 8;
+  lg.forEach(([l, c, da]) => { s += `<line x1="${lx}" x2="${lx + 22}" y1="12" y2="12" style="stroke:${c};stroke-width:2.5${da ? ";stroke-dasharray:" + da : ""}"/><text x="${lx + 28}" y="16" style="fill:${pal.text};font-size:11px">${esc(l)}</text>`; lx += 110; });
+  return s + "</svg>";
+}
+async function svgToPng(svg, W, H){
+  const url = URL.createObjectURL(new Blob([svg], {type:"image/svg+xml"}));
+  try{
+    const img = new Image(); img.src = url; await img.decode();
+    const c = document.createElement("canvas"); c.width = W * 2; c.height = H * 2;
+    const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL("image/png");
+  } finally { URL.revokeObjectURL(url); }
+}
+
+/* ---------------- theme & lang ---------------- */
+function applyTheme(){ const th = LS.get("theme", ""); if(th) document.documentElement.dataset.theme = th; else delete document.documentElement.dataset.theme; }
+$("#themeBtn").onclick = () => {
+  const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme:dark)").matches;
+  LS.set("theme", dark ? "light" : "dark"); applyTheme();
+};
+$$(".langsw button").forEach(b => b.onclick = () => { LANG = b.dataset.lang; LS.set("lang", LANG); renderAll(); });
+function applyI18n(){
+  document.documentElement.lang = LANG;
+  $$("[data-i18n]").forEach(e => e.textContent = t(e.dataset.i18n));
+  $$("[data-i18n-ph]").forEach(e => e.placeholder = t(e.dataset.i18nPh));
+  $$(".langsw button").forEach(b => b.setAttribute("aria-pressed", b.dataset.lang === LANG));
+  $("#setupSteps").innerHTML = T[LANG].steps.map(s => `<li>${s}</li>`).join("");
+  $("#aboutBody").innerHTML = T[LANG].aboutHtml;
+  $("#rdPlan").innerHTML = T[LANG].rdPlan;
+}
+
+/* ---------------- banner, toast, files ---------------- */
+function banner(text, kind = "", actHtml = ""){
+  const b = $("#banner"); if(!text){ b.hidden = true; return; }
+  b.className = "banner " + kind; $("#bannerText").textContent = text; $("#bannerAct").innerHTML = actHtml; b.hidden = false;
+}
+function toast(msg){ const e = $("#toast"); e.textContent = msg; e.classList.add("on"); clearTimeout(toast._t); toast._t = setTimeout(() => e.classList.remove("on"), 1800); }
+async function copy(txt){ try{ await navigator.clipboard.writeText(txt); toast(t("copied")); }catch{ const ta = document.createElement("textarea"); ta.value = txt; document.body.append(ta); ta.select(); document.execCommand("copy"); ta.remove(); toast(t("copied")); } }
+function download(name, text, type = "text/plain"){
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+const csvQ = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+const csvOf = rows => "\uFEFF" + rows.map(r => r.map(csvQ).join(";")).join("\r\n");
+
+/* ---------------- auth (PKCE, redirect flow) ---------------- */
+const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+function jwtPayload(jwt){
+  try{ const p = jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"); return JSON.parse(decodeURIComponent(escape(atob(p + "===".slice((p.length + 3) % 4))))); }catch{ return {}; }
+}
+async function signIn(){
+  readCfg();
+  if(!S.cfg.tenant || !S.cfg.clientId){ banner(t("needCfg"), "err"); return; }
+  const verifier = b64url(crypto.getRandomValues(new Uint8Array(32)));
+  const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+  const state = b64url(crypto.getRandomValues(new Uint8Array(16)));
+  SS.set("pkce", {verifier, state, tenant:S.cfg.tenant, clientId:S.cfg.clientId});
+  const p = new URLSearchParams({client_id:S.cfg.clientId, response_type:"code", redirect_uri:REDIRECT, response_mode:"query",
+    scope:SCOPES, state, code_challenge:challenge, code_challenge_method:"S256", prompt:"select_account"});
+  location.href = `https://login.microsoftonline.com/${encodeURIComponent(S.cfg.tenant)}/oauth2/v2.0/authorize?${p}`;
+}
+async function handleRedirect(){
+  const q = new URLSearchParams(location.search);
+  if(!q.has("code") && !q.has("error")) return false;
+  const saved = SS.get("pkce"); SS.del("pkce");
+  history.replaceState(null, "", REDIRECT + location.hash);
+  if(q.has("error")) throw new Error(q.get("error_description") || q.get("error"));
+  if(!saved || saved.state !== q.get("state")) throw new Error("state mismatch");
+  const body = new URLSearchParams({client_id:saved.clientId, grant_type:"authorization_code", code:q.get("code"),
+    redirect_uri:REDIRECT, code_verifier:saved.verifier, scope:SCOPES});
+  const r = await fetch(`https://login.microsoftonline.com/${encodeURIComponent(saved.tenant)}/oauth2/v2.0/token`,
+    {method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"}, body});
+  const j = await r.json();
+  if(!r.ok) throw new Error(j.error_description || j.error || r.status);
+  const id = jwtPayload(j.id_token || "");
+  TOK.v = {at:j.access_token, rt:j.refresh_token || null, exp:Date.now() + (j.expires_in - 60) * 1000,
+    tenant:saved.tenant, clientId:saved.clientId, user:id.preferred_username || id.name || "", tid:id.tid || ""};
+  return true;
+}
+async function token(){
+  const tk = TOK.v; if(!tk) return null;
+  if(Date.now() < tk.exp) return tk.at;
+  if(tk.rt){ // SPA refresh tokens (24 h) must be redeemed from the same origin
+    const body = new URLSearchParams({client_id:tk.clientId, grant_type:"refresh_token", refresh_token:tk.rt, scope:SCOPES});
+    const r = await fetch(`https://login.microsoftonline.com/${encodeURIComponent(tk.tenant)}/oauth2/v2.0/token`,
+      {method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"}, body});
+    if(r.ok){ const j = await r.json(); Object.assign(tk, {at:j.access_token, rt:j.refresh_token || tk.rt, exp:Date.now() + (j.expires_in - 60) * 1000}); return tk.at; }
+  }
+  TOK.v = null; return null;
+}
+function signOut(){
+  const tk = TOK.v; TOK.v = null; if(S.raw?.demo){ delete STORE.hist.demo; delete STORE.base.demo; } S.raw = null; S.base = null; evaluate(); closeFly();
+  if(tk){ location.href = `https://login.microsoftonline.com/${encodeURIComponent(tk.tenant)}/oauth2/v2.0/logout?post_logout_redirect_uri=${encodeURIComponent(REDIRECT)}`; }
+  else { banner(""); renderAll(); go("connect"); }
+}
+$("#outBtn").onclick = signOut;
+
+/* ---------------- Graph ---------------- */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function g(url){
+  for(let i = 0; i < 6; i++){
+    const at = await token();
+    if(!at){ const e = new Error("expired"); e.expired = true; throw e; }
+    const r = await fetch(url.startsWith("http") ? url : GRAPH + url, {headers:{Authorization:"Bearer " + at}});
+    if(r.status === 429 || r.status === 503 || r.status === 504){ const ra = +r.headers.get("Retry-After"); await sleep(Math.min(ra || 2 ** i, 60) * 1000); continue; }
+    const j = await r.json().catch(() => ({}));
+    if(!r.ok){ const e = new Error(j.error?.message || ("HTTP " + r.status)); e.status = r.status; e.code = j.error?.code; throw e; }
+    return j;
+  }
+  throw new Error("throttled");
+}
+async function gAll(url, onPage){
+  let out = [];
+  while(url){ const j = await g(url); out = out.concat(j.value || []); onPage && onPage(out.length); url = j["@odata.nextLink"]; }
+  return out;
+}
+
+/* ---------------- scan ---------------- */
+function progressUI(rows){
+  const p = $("#progress"); p.hidden = false;
+  p.innerHTML = rows.map(r => `<div class="row" id="pr-${r}"><span class="s"></span><span>${esc(t("st" + r))}</span><span class="c"></span></div>`).join("");
+}
+function prog(id, state, count = ""){
+  const r = $("#pr-" + id); if(!r) return;
+  r.className = "row " + state;
+  r.querySelector(".s").innerHTML = state === "run" ? '<span class="spin"></span>' : state === "done" ? "✓" : state === "err" ? "✕" : state === "warn" ? "!" : "";
+  r.querySelector(".c").textContent = typeof count === "number" ? fmtN(count) : count;
+}
+const maxDate = (...a) => a.filter(Boolean).sort().pop() || null;
+async function scan(){
+  banner("");
+  $("#signInBtn").disabled = $("#reloadBtn").disabled = true;
+  progressUI(["Org", "Users", "Reg", "Pol"]);
+  const raw = {demo:false, scannedAt:new Date().toISOString(), reportAt:null, org:null, users:[], signOk:false, signErr:"", policy:null, polOk:false, polErr:"", groupNames:{}};
+  try{
+    prog("Org", "run");
+    try{ const o = await g("/v1.0/organization?$select=id,displayName"); raw.org = {id:o.value?.[0]?.id || "", name:o.value?.[0]?.displayName || ""}; prog("Org", "done", raw.org.name); }
+    catch(e){ if(e.expired) throw e; prog("Org", "warn", t("na")); }
+
+    prog("Users", "run");
+    const sel = "id,userPrincipalName,displayName,accountEnabled,userType,companyName,department,country,usageLocation,onPremisesExtensionAttributes";
+    let users;
+    try{ users = await gAll(`/v1.0/users?$select=${sel},signInActivity&$top=999`, n => prog("Users", "run", n)); raw.signOk = true; }
+    catch(e){ if(e.expired) throw e; raw.signErr = e.message; users = await gAll(`/v1.0/users?$select=${sel}&$top=999`, n => prog("Users", "run", n)); }
+    prog("Users", raw.signOk ? "done" : "warn", users.length);
+
+    prog("Reg", "run");
+    let reg;
+    try{ reg = await gAll("/v1.0/reports/authenticationMethods/userRegistrationDetails?$top=999", n => prog("Reg", "run", n)); }
+    catch(e){
+      if(e.expired) throw e;
+      if(e.status === 400) reg = await gAll("/v1.0/reports/authenticationMethods/userRegistrationDetails", n => prog("Reg", "run", n));
+      else { prog("Reg", "err"); const x = new Error(t("errReg", e.message)); x.reg = true; throw x; }
+    }
+    prog("Reg", "done", reg.length);
+    const rm = new Map(reg.map(r => [r.id, r]));
+    raw.reportAt = maxDate(...reg.map(r => r.lastUpdatedDateTime));
+    raw.users = users.map(u => {
+      const r = rm.get(u.id) || {}, si = u.signInActivity || {}, ea = u.onPremisesExtensionAttributes || {}, ext = {};
+      for(let i = 1; i <= 15; i++){ const v = ea["extensionAttribute" + i]; if(v) ext[i] = v; }
+      return {id:u.id, upn:u.userPrincipalName || "", name:u.displayName || "", enabled:u.accountEnabled !== false, type:u.userType || "Member",
+        company:u.companyName || "", dept:u.department || "", country:u.country || "", usage:u.usageLocation || "", ext,
+        last:maxDate(si.lastSignInDateTime, si.lastNonInteractiveSignInDateTime, si.lastSuccessfulSignInDateTime),
+        admin:!!r.isAdmin, methods:r.methodsRegistered || [], pref:r.userPreferredMethodForSecondaryAuthentication || "", def:r.defaultMfaMethod || "",
+        sysPref:!!r.isSystemPreferredAuthenticationMethodEnabled, sspr:!!r.isSsprRegistered, regAt:r.lastUpdatedDateTime || null};
+    });
+
+    prog("Pol", "run");
+    try{
+      raw.policy = await g("/beta/policies/authenticationMethodsPolicy?$expand=authenticationMethodConfigurations");
+      raw.polOk = true;
+      const ids = new Set();
+      (raw.policy.authenticationMethodConfigurations || []).forEach(c => [...(c.includeTargets || []), ...(c.excludeTargets || [])].forEach(x => ids.add(x.id)));
+      const camp = raw.policy.registrationEnforcement?.authenticationMethodsRegistrationCampaign;
+      [...(camp?.includeTargets || []), ...(camp?.excludeTargets || [])].forEach(x => ids.add(x.id));
+      ids.delete("all_users");
+      for(const id of [...ids].slice(0, 40)){ try{ const gr = await g(`/v1.0/groups/${encodeURIComponent(id)}?$select=displayName`); raw.groupNames[id] = gr.displayName; }catch(e){ if(e.expired) throw e; } }
+      prog("Pol", "done", raw.policy.policyMigrationState || "");
+    }catch(e){ if(e.expired) throw e; raw.polErr = e.message; prog("Pol", "warn", t("na")); }
+  }catch(e){
+    $("#signInBtn").disabled = $("#reloadBtn").disabled = false;
+    if(e.expired){ TOK.v = null; banner(t("errExpired"), "err"); renderConnect(); }
+    else banner(e.reg ? e.message : t("errGraph", e.message), "err");
+    return;
+  }
+  $("#signInBtn").disabled = $("#reloadBtn").disabled = false;
+  S.raw = raw; afterLoad(); go("overview");
+}
+function afterLoad(){
+  evaluate();
+  if(!S.raw.demo){ loadBase(); histPush(snapshot(), "scan"); if(!S.base) setBase(snapshot()); persist(); }
+  resetUserFilters(); renderAll();
+}
+
+/* ---------------- snapshots, history, baseline ---------------- */
+const tenantKey = () => S.raw?.demo ? "demo" : (S.raw?.org?.id || TOK.v?.tid || S.cfg.tenant || "tenant");
+function snapshot(catOf, at){
+  const k = catOf ? kpisOf(S.U, catOf) : S.K;
+  return {tool:TOOL, version:VERSION, takenAt:at || S.raw.scannedAt, reportAt:S.raw.reportAt, tenant:{id:S.raw.org?.id || TOK.v?.tid || "", name:S.raw.org?.name || S.cfg.tenant || ""},
+    scope:{guests:S.cfg.guests, disabled:S.cfg.disabled, inactiveDays:S.cfg.inactive}, kpis:k, groups:aggGroups(S.U, catOf),
+    smsIds:S.U.filter(u => (catOf ? catOf(u) : u.cat) === "sms").map(u => u.id)};
+}
+/* history entries keep the counters and the counts for the current grouping only, to stay small */
+const lite = (s, src) => ({tool:s.tool, version:s.version, takenAt:s.takenAt, reportAt:s.reportAt, tenant:s.tenant, scope:s.scope, kpis:s.kpis,
+  groups:s.groups ? {[S.cfg.groupBy]:s.groups[S.cfg.groupBy], companyName:s.groups.companyName} : {}, src});
+function histGet(){ return (STORE.hist[tenantKey()] || []).slice().sort((a, b) => a.takenAt < b.takenAt ? -1 : 1); }
+function histPush(snap, src){
+  const k = tenantKey(); let h = (STORE.hist[k] || []).filter(x => x.takenAt !== snap.takenAt);
+  h.push(lite(snap, src)); h.sort((a, b) => a.takenAt < b.takenAt ? -1 : 1); STORE.hist[k] = h.slice(-104);
+}
+function setBase(b){ S.base = b; STORE.base[tenantKey()] = b; persist(); }
+function loadBase(){ S.base = STORE.base[tenantKey()] || null; }
+const validSnap = j => j && j.tool === TOOL && j.kpis && typeof j.kpis.sms === "number" && j.takenAt;
+
+/* ---------------- demo ---------------- */
+function rng(seed){ return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; }
+function demoData(){
+  const R = rng(20261218), pick = a => a[Math.floor(R() * a.length)];
+  const subs = [["Contoso France", "contoso.fr", "FR", "ENT-FR", 820, .36, 1.5], ["Contoso Deutschland", "contoso.de", "DE", "ENT-DE", 610, .24, 1.3], ["Contoso UK", "contoso.co.uk", "GB", "ENT-UK", 380, .12, 1.5],
+    ["Contoso Benelux", "contoso.nl", "NL", "ENT-NL", 260, .2, 1.4], ["Contoso Schweiz", "contoso.ch", "CH", "ENT-CH", 190, .44, .25], ["Contoso Italia", "contoso.it", "IT", "ENT-IT", 150, .3, .55],
+    ["Contoso España", "contoso.es", "ES", "ENT-ES", 120, .07, 1.5], ["Contoso Global Services", "contoso.com", "FR", "ENT-GS", 240, .05, 1.5]];
+  const fn = ["Alex", "Sam", "Camille", "Lea", "Noah", "Jonas", "Emma", "Luca", "Sofia", "Nina", "Hugo", "Mila", "Paul", "Ines", "Tom", "Sara", "Max", "Lina", "Elias", "Clara", "Marco", "Julia", "Theo", "Ana"];
+  const ln = ["Martin", "Bernard", "Muller", "Schmidt", "Smith", "Jones", "Janssen", "De Vries", "Keller", "Rossi", "Garcia", "Lopez", "Dubois", "Moreau", "Weber", "Brown", "Peeters", "Meier", "Ricci", "Navarro"];
+  const depts = ["Field services", "Field services", "Field services", "Operations", "Operations", "Finance", "HR", "IT", "Sales", "Engineering"];
+  const users = []; let id = 0; const now = Date.now();
+  for(const [co, dom, ctry, code, n, p, mig] of subs) for(let i = 0; i < n; i++){
+    const r = R(), f = pick(fn), l = pick(ln), dept = pick(depts), field = dept === "Field services";
+    const pp = Math.min(.9, field ? p * 1.6 : p * .6);
+    const cat = r < pp ? "sms" : r < pp + .035 ? "none" : r < pp + .11 ? "smsdef" : "ok";
+    let methods, pref = "", sysPref = R() < .55;
+    if(cat === "sms") methods = R() < .3 ? ["mobilePhone", "email"] : ["mobilePhone"], pref = "sms";
+    else if(cat === "none") methods = R() < .5 ? ["email"] : [];
+    else if(cat === "smsdef"){ methods = ["mobilePhone", "microsoftAuthenticatorPush"]; pref = "sms"; sysPref = false; }
+    else { const q = R(); methods = q < .14 ? ["microsoftAuthenticatorPush", "fido2SecurityKey"] : q < .2 ? ["passKeyDeviceBoundAuthenticator", "microsoftAuthenticatorPush"] : q < .62 ? ["mobilePhone", "microsoftAuthenticatorPush"] : ["microsoftAuthenticatorPush", "softwareOneTimePasscode"]; pref = "push"; }
+    const admin = R() < (cat === "sms" ? .006 : .012), type = R() < .04 ? "Guest" : "Member";
+    const inact = R() < (cat === "sms" ? .14 : .05);
+    const u = {id:"00000000-0000-4000-8000-" + String(++id).padStart(12, "0"), upn:`${f}.${l}${id}`.toLowerCase().replace(/\s/g, "") + "@" + dom, name:`${f} ${l}`, enabled:R() > .03, type,
+      company:co, dept, country:ctry, usage:ctry, ext:{1:code}, last:inact ? (R() < .3 ? null : new Date(now - (120 + R() * 300) * DAY).toISOString()) : new Date(now - R() * 20 * DAY).toISOString(),
+      admin, methods, pref, def:pref === "push" ? "microsoftAuthenticatorPush" : pref === "sms" ? "sms" : "none", sysPref, sspr:R() < .7, regAt:new Date(now - R() * 200 * DAY).toISOString()};
+    if(cat !== "sms" && cat !== "none" && R() < Math.min(.75, pp * mig)) u._was = 1 + Math.floor(R() * R() * 12 + R() * 1.5); // migrated this many weeks ago (more recently than earlier)
+    users.push(u);
+  }
+  const pol = {policyMigrationState:"migrationInProgress", systemCredentialPreferences:{state:"default"},
+    registrationEnforcement:{authenticationMethodsRegistrationCampaign:{state:"enabled", snoozeDurationInDays:1, includeTargets:[{id:"g-sms", targetType:"group", targetedAuthenticationMethod:"microsoftAuthenticator"}], excludeTargets:[]}},
+    authenticationMethodConfigurations:[{id:"Sms", state:"enabled", includeTargets:[{id:"all_users", targetType:"group", isUsableForSignIn:false}], excludeTargets:[{id:"g-done", targetType:"group"}]},
+      {id:"Voice", state:"enabled", includeTargets:[{id:"all_users", targetType:"group"}]}, {id:"MicrosoftAuthenticator", state:"enabled", includeTargets:[{id:"all_users", targetType:"group"}]},
+      {id:"Fido2", state:"enabled", includeTargets:[{id:"g-adm", targetType:"group"}]}, {id:"TemporaryAccessPass", state:"disabled", includeTargets:[]}, {id:"SoftwareOath", state:"enabled", includeTargets:[{id:"all_users", targetType:"group"}]}]};
+  return {demo:true, scannedAt:new Date().toISOString(), reportAt:new Date(now - 5 * 3600e3).toISOString(), org:{id:"demo", name:"Contoso (demo)"}, users, signOk:true, signErr:"",
+    policy:pol, polOk:true, polErr:"", groupNames:{"g-sms":"MFA – users still on SMS", "g-done":"MFA – SMS switched off (migrated entities)", "g-adm":"Admins – phishing-resistant"}};
+}
+function startDemo(){
+  S.raw = demoData(); evaluate();
+  const d = new Date(Date.now() + 22 * WEEK); S.demoDl = d.toISOString().slice(0, 10);
+  STORE.hist.demo = []; 
+  for(const w of [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]){
+    const catOf = u => u._was && w >= u._was ? "sms" : u.cat; // migrated _was weeks ago: still on SMS in older snapshots
+    const sn = snapshot(catOf, new Date(Date.now() - w * WEEK).toISOString());
+    histPush(sn, "scan"); if(w === 12) STORE.base.demo = sn;
+  }
+  histPush(snapshot(), "scan");
+  S.base = STORE.base.demo;
+  resetUserFilters(); renderAll(); go("overview");
+}
+$("#demoBtn").onclick = startDemo;
+
+/* ---------------- navigation ---------------- */
+const DATAVIEWS = ["overview", "groups", "users", "ready", "track"];
+function go(v){
+  if(!S.raw && DATAVIEWS.includes(v)) v = "connect";
+  S.view = v;
+  $$(".view").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
+  $$("nav.side a").forEach(a => { if(a.dataset.v === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  if(location.hash !== "#" + v) history.replaceState(null, "", "#" + v);
+  window.scrollTo(0, 0);
+}
+$$("nav.side a").forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.v); });
+
+/* ---------------- connect ---------------- */
+function groupOptions(sel, cur){
+  const avail = S.raw ? GFIELDS.filter(f => !f.startsWith("ext") || S.raw.users.some(u => u.ext?.[f.slice(3)])) : GFIELDS;
+  sel.innerHTML = avail.map(f => `<option value="${f}"${f === cur ? " selected" : ""}>${esc(gLabel(f))}</option>`).join("");
+  if(!avail.includes(cur)) sel.insertAdjacentHTML("beforeend", `<option value="${cur}" selected>${esc(gLabel(cur))}</option>`);
+}
+function renderConnect(){
+  $("#fTenant").value = S.cfg.tenant; $("#fClient").value = S.cfg.clientId;
+  $("#fDeadline").value = S.cfg.deadline; $("#fInactive").value = S.cfg.inactive;
+  $("#fGuests").checked = S.cfg.guests; $("#fDisabled").checked = S.cfg.disabled;
+  groupOptions($("#fGroup"), S.cfg.groupBy);
+  $("#redirUri").textContent = REDIRECT;
+  const tk = TOK.v;
+  $("#reloadBtn").hidden = !tk;
+  $("#outBtn").hidden = !tk && !S.raw?.demo;
+  $("#outBtn").textContent = S.raw?.demo && !tk ? t("demoExit") : t("signOut");
+  $("#tenantLbl").textContent = S.raw?.demo ? "Contoso (demo)" : tk ? `${tk.user} · ${S.raw?.org?.name || tk.tenant}` : "";
+}
+function readCfg(){
+  S.cfg = {tenant:$("#fTenant").value.trim(), clientId:$("#fClient").value.trim(), groupBy:$("#fGroup").value || S.cfg.groupBy,
+    deadline:$("#fDeadline").value || "", inactive:Math.max(7, Math.min(730, +$("#fInactive").value || 90)), guests:$("#fGuests").checked, disabled:$("#fDisabled").checked};
+  LS.set("cfg", S.cfg);
+}
+function cfgChanged(rescope){
+  readCfg();
+  if(S.raw){ if(rescope){ evaluate(); if(!S.raw.demo){ histPush(snapshot(), "scan"); persist(); } } resetUserFilters(true); renderAll(); }
+}
+["#fDeadline", "#fGroup"].forEach(s => $(s).onchange = () => cfgChanged(false));
+["#fInactive", "#fGuests", "#fDisabled"].forEach(s => $(s).onchange = () => cfgChanged(true));
+$("#signInBtn").onclick = signIn;
+$("#reloadBtn").onclick = scan;
+$("#copyRedir").onclick = () => copy(REDIRECT);
+
+/* ---------------- overview ---------------- */
+function groupRows(field){
+  const m = new Map();
+  for(const u of S.U){ const v = gk(u, field); let e = m.get(v); if(!e){ e = {v, n:0, sms:0, smsdef:0, none:0, ok:0}; m.set(v, e); } e.n++; e[u.cat]++; }
+  const bg = S.base?.groups?.[field] || null;
+  return [...m.values()].map(e => { const b = bg ? (bg[e.v] || {n:0, sms:0, smsdef:0, none:0, ok:0}) : null; return {...e, b, st:groupStatus(e, b)}; });
+}
+const stackBar = (e, h = 10) => `<div class="stack" style="height:${h}px;margin:0">${CATS.map(c => e[c] ? `<span style="--c:${CATCOL[c]};width:${e[c] / e.n * 100}%" title="${esc(t("cat_" + c) + ": " + fmtN(e[c]))}"></span>` : "").join("")}</div>`;
+const deltaCell = (b, n) => { if(b == null) return `<span class="muted">—</span>`; const d = n - b; if(!d) return `<span class="muted">=</span>`;
+  return pill(d < 0 ? "st-pass" : "st-fail", (d > 0 ? "+" : "−") + fmtN(Math.abs(d)) + (b ? ` (${d > 0 ? "+" : "−"}${Math.abs(Math.round(d / b * 100))} %)` : "")); };
+function renderOverview(){
+  const K = S.K, T0 = trend();
+  $("#ovIntro").textContent = t("ovIntro", fmtN(K.n), fmtDT(S.raw.reportAt), fmtDT(S.raw.scannedAt));
+  const dlTxt = T0.D ? (T0.left > 0 ? t("cdLeft", fmtN(T0.left)) : t("cdPast", fmtN(-T0.left))) : t("cdNoDl");
+  $("#countdown").innerHTML = `<div class="cd">
+    <div class="cd-main"><div class="big" style="color:${K.sms ? "var(--fail)" : "var(--pass)"}">${fmtN(K.sms)}</div><div class="lbl">${esc(K.sms ? t("cat_sms") : t("cdDone"))}</div></div>
+    <div class="cd-dl"><div class="lbl">${esc(t("fDeadline"))}</div><div class="v">${T0.D ? esc(fmtDate(T0.D)) : `<button class="btn" type="button" id="setDl">${esc(t("cdSetDl"))}</button>`}</div><div class="muted small">${esc(dlTxt)}</div></div>
+    <div class="cd-stat"><div class="lbl">${esc(t("cdNeed"))}</div><div class="v">${T0.need != null ? esc(t("perWeek", fmtN(Math.ceil(T0.need)))) : t("na")}</div></div>
+    <div class="cd-stat"><div class="lbl">${esc(t("cdPace"))}</div><div class="v">${T0.pace != null ? esc(t("perWeek", fmtN(Math.round(T0.pace)))) : t("na")}</div></div>
+    <div class="cd-stat"><div class="lbl">${esc(t("cdProj"))}</div><div class="v">${T0.proj ? esc(fmtDate(T0.proj)) : t("na")}</div></div>
+  </div>
+  <div class="cd-status">${pill(ST_CLS[T0.st], t("st_" + T0.st))}<span>${esc(statusText(T0))}</span></div>
+  <div class="stack" style="height:14px;margin:12px 0 0" title="${esc(t("k_strong"))}">${CATS.map(c => K[c] ? `<span style="--c:${CATCOL[c]};width:${K[c] / Math.max(1, K.n) * 100}%"></span>` : "").join("")}</div>`;
+  const sd = $("#setDl"); if(sd) sd.onclick = () => { go("connect"); setTimeout(() => $("#fDeadline").focus(), 50); };
+  const kp = [
+    ["sms", K.sms, t("kf_sms", fmtPct(pct(K.sms, K.n))), "var(--fail)", {cat:"sms"}],
+    ["strong", fmtPct(pct(K.strong, K.n)), t("kf_strong", fmtN(K.strong)), "var(--pass)", {cat:"ok"}],
+    ["smsdef", K.smsdef, t("kf_smsdef"), "var(--inv)", {cat:"smsdef"}],
+    ["none", K.none, t("kf_none"), "var(--na)", {cat:"none"}],
+    ["admSms", K.admSms, t("kf_admSms"), K.admSms ? "var(--fail)" : "var(--pass)", {cat:"sms", adm:"y"}],
+    ["inactSms", S.raw.signOk ? K.inactSms : t("na"), t("kf_inactSms", S.cfg.inactive), "var(--na)", {cat:"sms", act:"off"}]];
+  $("#kpis").innerHTML = kp.map(([k, v, f, c], i) => `<div class="card kpi" style="--c:${c}" data-i="${i}" tabindex="0" role="button"><div class="lbl">${esc(t("k_" + k))}</div><div class="v">${typeof v === "number" ? fmtN(v) : esc(v)}</div><div class="foot">${esc(f)}</div></div>`).join("");
+  $$("#kpis .kpi").forEach(e => { const fl = kp[+e.dataset.i][4]; const open = () => { resetUserFilters(); Object.assign(S.uf, fl); syncUserUI(); renderUsers(); go("users"); };
+    e.onclick = open; e.onkeydown = ev => { if(ev.key === "Enter" || ev.key === " "){ ev.preventDefault(); open(); } }; });
+  $("#bdSub").textContent = t("bdSub") + (T0.pts.length < 2 ? " " + t("bdEmpty") : "");
+  $("#burn").innerHTML = burnSvg(T0, PAL_PAGE);
+  const f = S.cfg.groupBy, rows = groupRows(f).sort((a, b) => b.sms - a.sms || b.n - a.n).slice(0, 10);
+  $("#topTitle").textContent = t("topTitle", gLabel(f));
+  $("#topTbl").innerHTML = `<thead><tr><th>${esc(t("g_group"))}</th><th>${esc(t("g_n"))}</th><th>${esc(t("g_sms"))}</th><th>${esc(t("g_pct"))}</th><th class="hide-sm">${esc(t("g_delta"))}</th><th>${esc(t("g_pace"))}</th></tr></thead><tbody>` +
+    rows.map(r => `<tr data-g="${esc(r.v)}"><td class="t">${esc(gShow(r.v))}</td><td class="num">${fmtN(r.n)}</td><td class="num"><b>${fmtN(r.sms)}</b></td><td class="num">${fmtPct(pct(r.sms, r.n))}</td><td class="hide-sm">${deltaCell(r.b?.sms, r.sms)}</td><td>${pill(ST_CLS[r.st], t("st_" + r.st))}</td></tr>`).join("") + "</tbody>";
+  $$("#topTbl tr[data-g]").forEach(r => r.onclick = () => openGroup(r.dataset.g));
+  $("#dist").innerHTML = `<div class="stack">${CATS.map(c => K[c] ? `<span style="--c:${CATCOL[c]};width:${K[c] / Math.max(1, K.n) * 100}%"></span>` : "").join("")}</div>
+    <div class="legend">${CATS.map(c => `<button type="button" data-cat="${c}" style="--c:${CATCOL[c]}"><i></i><span>${esc(t("cat_" + c))}<br><small class="muted">${esc(t("catd_" + c))}</small></span><b>${fmtN(K[c])} · ${fmtPct(pct(K[c], K.n))}</b></button>`).join("")}</div>
+    <p class="muted small" style="margin:10px 0 0">${esc(t("k_phish"))}: <b>${fmtN(K.phish)}</b> (${fmtPct(pct(K.phish, K.n))})</p>`;
+  $$("#dist button[data-cat]").forEach(b => b.onclick = () => { resetUserFilters(); S.uf.cat = b.dataset.cat; syncUserUI(); renderUsers(); go("users"); });
+}
+$("#allGroupsBtn").onclick = () => go("groups");
+
+/* ---------------- groups ---------------- */
+function renderGroups(){
+  const f = S.cfg.groupBy, D = deadline();
+  groupOptions($("#gBy"), f);
+  $("#gSort").innerHTML = ["sms", "pct", "n", "name"].map(k => `<option value="${k}"${S.gsort === k ? " selected" : ""}>${esc(t("sort" + k[0].toUpperCase() + k.slice(1)))}</option>`).join("");
+  let rows = groupRows(f);
+  $("#grIntro").textContent = D ? t("grIntro", fmtN(rows.length), gLabel(f), fmtDate(D)) : t("grIntroNoDl", fmtN(rows.length), gLabel(f));
+  const q = S.gq.toLowerCase(); if(q) rows = rows.filter(r => gShow(r.v).toLowerCase().includes(q));
+  const srt = {sms:(a, b) => b.sms - a.sms || b.n - a.n, pct:(a, b) => b.sms / b.n - a.sms / a.n || b.sms - a.sms, n:(a, b) => b.n - a.n, name:(a, b) => gShow(a.v).localeCompare(gShow(b.v))}[S.gsort];
+  rows.sort(srt);
+  $("#gCount").textContent = t("gCount", fmtN(rows.length));
+  $("#gTbl").innerHTML = `<thead><tr><th>${esc(t("g_group"))}</th><th>${esc(t("g_n"))}</th><th>${esc(t("g_sms"))}</th><th>${esc(t("g_pct"))}</th><th class="hide-sm">${esc(t("g_smsdef"))}</th><th class="hide-sm">${esc(t("g_none"))}</th><th>${esc(t("g_strong"))}</th><th>${esc(t("g_delta"))}</th><th>${esc(t("g_pace"))}</th><th class="hide-sm" style="width:18%">${esc(t("g_bar"))}</th></tr></thead><tbody>` +
+    rows.slice(0, 500).map(r => `<tr data-g="${esc(r.v)}"><td class="t">${esc(gShow(r.v))}</td><td class="num">${fmtN(r.n)}</td><td class="num"><b>${fmtN(r.sms)}</b></td><td class="num">${fmtPct(pct(r.sms, r.n))}</td><td class="num hide-sm">${fmtN(r.smsdef)}</td><td class="num hide-sm">${fmtN(r.none)}</td><td class="num">${fmtPct(pct(r.ok + r.smsdef, r.n))}</td><td>${deltaCell(r.b?.sms, r.sms)}</td><td>${pill(ST_CLS[r.st], t("st_" + r.st))}</td><td class="hide-sm">${stackBar(r)}</td></tr>`).join("") + "</tbody>";
+  $$("#gTbl tr[data-g]").forEach(r => r.onclick = () => openGroup(r.dataset.g));
+  const late = groupRows(f).filter(r => r.st === "late").length;
+  $("#grpBadge").hidden = !late; $("#grpBadge").textContent = late;
+}
+$("#gBy").onchange = e => { S.cfg.groupBy = e.target.value; LS.set("cfg", S.cfg); resetUserFilters(true); renderAll(); };
+$("#gq").oninput = e => { S.gq = e.target.value; renderGroups(); };
+$("#gSort").onchange = e => { S.gsort = e.target.value; renderGroups(); };
+$("#gCsv").onclick = () => {
+  const f = S.cfg.groupBy, rows = groupRows(f).sort((a, b) => b.sms - a.sms);
+  download(`sms-mfa-tracker-groups-${slug(f)}-${stamp()}.csv`, csvOf([[gLabel(f), t("g_n"), t("cat_sms"), "% " + t("cat_sms"), t("cat_smsdef"), t("cat_none"), t("cat_ok"), t("g_delta"), t("g_pace")],
+    ...rows.map(r => [gShow(r.v), r.n, r.sms, pct(r.sms, r.n), r.smsdef, r.none, r.ok, r.b ? r.sms - r.b.sms : "", t("st_" + r.st)])]), "text/csv");
+};
+
+/* ---------------- users ---------------- */
+function resetUserFilters(keepCat){ const c = keepCat ? S.uf.cat : ""; S.uf = {cat:c, grp:"", act:"", adm:""}; S.uq = ""; S.ulim = 200; }
+function syncUserUI(){
+  $("#uq").value = S.uq;
+  $("#fCat").innerHTML = `<option value="">${esc(t("fCatAll"))}</option>` + CATS.map(c => `<option value="${c}">${esc(t("cat_" + c))}</option>`).join("");
+  const vals = [...new Set(S.U.map(u => gk(u, S.cfg.groupBy)))].sort((a, b) => gShow(a).localeCompare(gShow(b)));
+  $("#fGrp").innerHTML = `<option value="">${esc(t("fGrpAll"))}</option>` + vals.slice(0, 1000).map(v => `<option value="${esc(v)}">${esc(gShow(v))}</option>`).join("");
+  $("#fAct").innerHTML = [["", "fActAll"], ["on", "fActOn"], ["off", "fActOff"], ["never", "fActNever"]].map(([v, k]) => `<option value="${v}">${esc(t(k))}</option>`).join("");
+  $("#fAct").disabled = !S.raw?.signOk;
+  $("#fAdm").innerHTML = [["", "fAdmAll"], ["y", "fAdmY"]].map(([v, k]) => `<option value="${v}">${esc(t(k))}</option>`).join("");
+  $("#fCat").value = S.uf.cat; $("#fGrp").value = S.uf.grp; $("#fAct").value = S.uf.act; $("#fAdm").value = S.uf.adm;
+}
+const CATORDER = {sms:0, none:1, smsdef:2, ok:3};
+function filteredUsers(){
+  const q = S.uq.trim().toLowerCase(), F = S.uf, f = S.cfg.groupBy;
+  return S.U.filter(u => (!F.cat || u.cat === F.cat) && (!F.grp || gk(u, f) === F.grp) && (!F.adm || u.admin) &&
+      (!F.act || (F.act === "on" ? !u.inactive : F.act === "off" ? u.inactive : !u.last)) &&
+      (!q || u.name.toLowerCase().includes(q) || u.upn.toLowerCase().includes(q) || u.methods.some(m => mName(m).toLowerCase().includes(q))))
+    .sort((a, b) => CATORDER[a.cat] - CATORDER[b.cat] || (b.admin - a.admin) || a.name.localeCompare(b.name));
+}
+function userRow(u){
+  const tags = [u.admin ? `<span class="tag bad">${esc(t("admin"))}</span>` : "", u.type === "Guest" ? `<span class="tag">${esc(t("guest"))}</span>` : "", !u.enabled ? `<span class="tag">${esc(t("disabled"))}</span>` : "", u.inactive ? `<span class="tag warn">${esc(t("inactive"))}</span>` : ""].join("");
+  return `<tr data-id="${esc(u.id)}"><td><div class="t">${esc(u.name || u.upn)}</div><div class="id">${esc(u.upn)}</div>${tags ? `<div class="meta">${tags}</div>` : ""}</td><td>${esc(gShow(gk(u, S.cfg.groupBy)))}</td><td>${catPill(u.cat)}</td>
+    <td><div class="perms">${u.methods.length ? u.methods.map(mTag).join("") : `<span class="muted">—</span>`}</div></td><td class="hide-sm">${esc(defName(u))}${u.sysPref ? `<div class="muted small">${esc(t("sysPref"))}</div>` : ""}</td><td class="hide-sm">${u.last ? esc(fmtDate(u.last)) : `<span class="muted">${S.raw.signOk ? esc(t("never")) : "—"}</span>`}</td></tr>`;
+}
+function renderUsers(){
+  const L = filteredUsers();
+  $("#uCount").textContent = t("uCount", fmtN(L.length), fmtN(S.U.length));
+  $("#uTbl").innerHTML = `<thead><tr><th>${esc(t("u_user"))}</th><th>${esc(gLabel(S.cfg.groupBy))}</th><th>${esc(t("u_cat"))}</th><th>${esc(t("u_methods"))}</th><th class="hide-sm">${esc(t("u_default"))}</th><th class="hide-sm">${esc(t("u_last"))}</th></tr></thead><tbody>` +
+    (L.length ? L.slice(0, S.ulim).map(userRow).join("") : `<tr><td colspan="6" class="empty-st">${esc(t("tkEmpty"))}</td></tr>`) + "</tbody>";
+  $$("#uTbl tr[data-id]").forEach(r => r.onclick = () => openUser(r.dataset.id));
+  $("#uMoreWrap").hidden = L.length <= S.ulim; $("#uMore").textContent = t("more", fmtN(Math.min(500, L.length - S.ulim)));
+  $("#smsBadge").hidden = !S.K.sms; $("#smsBadge").textContent = S.K.sms > 999 ? Math.round(S.K.sms / 1000) + "k" : S.K.sms;
+}
+$("#uq").oninput = e => { S.uq = e.target.value; S.ulim = 200; renderUsers(); };
+[["#fCat", "cat"], ["#fGrp", "grp"], ["#fAct", "act"], ["#fAdm", "adm"]].forEach(([s, k]) => $(s).onchange = e => { S.uf[k] = e.target.value; S.ulim = 200; renderUsers(); });
+$("#uReset").onclick = () => { resetUserFilters(); syncUserUI(); renderUsers(); };
+$("#uMore").onclick = () => { S.ulim += 500; renderUsers(); };
+function usersCsv(L, name){
+  const f = S.cfg.groupBy;
+  download(name, csvOf([["UPN", "Display name", gLabel(f), "Company", "UPN domain", "Department", "Country", "Category", "Registered methods", "Default method", "System-preferred MFA", "Admin", "Enabled", "User type", "Last sign-in", "Inactive"],
+    ...L.map(u => [u.upn, u.name, gShow(gk(u, f)), u.company, gk(u, "domain"), u.dept, u.country, t("cat_" + u.cat), u.methods.map(mName).join(", "), defName(u), u.sysPref ? "yes" : "no", u.admin ? "yes" : "no", u.enabled ? "yes" : "no", u.type, u.last ? u.last.slice(0, 10) : "", S.raw.signOk ? (u.inactive ? "yes" : "no") : ""])]), "text/csv");
+}
+$("#uCsv").onclick = () => usersCsv(filteredUsers(), `sms-mfa-tracker-users-${stamp()}.csv`);
+document.addEventListener("click", e => { if(e.target.closest("[data-csvusers]")) usersCsv(S.U.slice().sort((a, b) => CATORDER[a.cat] - CATORDER[b.cat] || a.name.localeCompare(b.name)), `sms-mfa-tracker-users-${stamp()}.csv`); });
+
+/* ---------------- flyouts ---------------- */
+let flyOpenFn = null;
+function showFly(title, sub, html){
+  $("#flyTitle").textContent = title; $("#flySub").textContent = sub; $("#flyBody").innerHTML = html;
+  $("#fly").classList.add("on"); $("#scrim").classList.add("on"); setTimeout(() => $("#flyClose").focus(), 30);
+}
+function closeFly(){ $("#fly").classList.remove("on"); $("#scrim").classList.remove("on"); flyOpenFn = null; }
+$("#flyClose").onclick = closeFly; $("#scrim").onclick = closeFly;
+document.addEventListener("keydown", e => { if(e.key === "Escape" && $("#fly").classList.contains("on")) closeFly(); });
+function recoFor(u){
+  const D = deadline(), out = [];
+  if(u.cat === "sms") out.push(["bad", "!", D ? t("r_sms", fmtDate(D)) : t("r_smsNoDl")], ["", "·", t("r_noPhoneDev")]);
+  if(u.cat === "smsdef") out.push(["warn", "!", t("r_smsdef")]);
+  if(u.cat === "none") out.push(["warn", "!", t("r_none")]);
+  if(u.cat === "ok") out.push(["ok", "✓", t("r_ok")]);
+  if(u.admin && !u.phish) out.push(["bad", "!", t("r_admin")]);
+  if(u.inactive && u.cat !== "ok") out.push(["warn", "·", u.last ? t("r_inact", S.cfg.inactive) : t("r_never")]);
+  return out;
+}
+function openUser(id){
+  const u = S.U.find(x => x.id === id); if(!u) return; flyOpenFn = () => openUser(id);
+  const fact = (k, v) => `<div><b>${esc(t(k))}</b>${v}</div>`;
+  showFly(u.name || u.upn, u.upn, `<div>${catPill(u.cat)}</div>
+    <section><h3>${esc(t("flyReco"))}</h3><ul class="todo">${recoFor(u).map(([c, i, txt]) => `<li class="${c}"><i>${i}</i><div>${esc(txt)}</div></li>`).join("")}</ul></section>
+    <section><h3>${esc(t("flyMethods"))}</h3><div class="perms" style="max-width:none">${u.methods.length ? u.methods.map(mTag).join("") : `<span class="muted">—</span>`}</div></section>
+    <section><h3>${esc(t("flyFacts"))}</h3><div class="facts">${fact("f_group", esc(gShow(gk(u, S.cfg.groupBy))))}${fact("f_company", esc(u.company || "—"))}${fact("f_dept", esc(u.dept || "—"))}${fact("f_country", esc(u.country || u.usage || "—"))}
+      ${fact("f_last", u.last ? esc(fmtDT(u.last)) : esc(S.raw.signOk ? t("never") : "—"))}${fact("f_default", esc(defName(u)))}${fact("f_sysPref", esc(t(u.sysPref ? "yes" : "no")))}${fact("f_sspr", esc(t(u.sspr ? "yes" : "no")))}${fact("f_admin", esc(t(u.admin ? "yes" : "no")))}${fact("f_reg", esc(fmtDT(u.regAt)))}</div></section>`);
+}
+function openGroup(v){
+  const f = S.cfg.groupBy, L = S.U.filter(u => gk(u, f) === v), e = {n:L.length, sms:0, smsdef:0, none:0, ok:0}; L.forEach(u => e[u.cat]++);
+  if(!L.length) return; flyOpenFn = () => openGroup(v);
+  const bad = L.filter(u => u.cat === "sms" || u.cat === "none").sort((a, b) => CATORDER[a.cat] - CATORDER[b.cat] || (b.admin - a.admin) || a.name.localeCompare(b.name));
+  const b = S.base?.groups?.[f]?.[v], st = groupStatus(e, b || (S.base ? {n:0, sms:0} : null)), D = deadline();
+  const need = D && D > Date.now() && e.sms ? Math.ceil(e.sms / ((D - Date.now()) / WEEK)) : null;
+  showFly(gShow(v), gLabel(f), `<div class="facts">
+      <div><b>${esc(t("g_n"))}</b>${fmtN(e.n)}</div><div><b>${esc(t("g_sms"))}</b><span style="color:var(--fail);font-weight:700">${fmtN(e.sms)}</span> · ${fmtPct(pct(e.sms, e.n))}</div><div><b>${esc(t("g_strong"))}</b>${fmtPct(pct(e.ok + e.smsdef, e.n))}</div>
+      <div><b>${esc(t("g_delta"))}</b>${b ? deltaCell(b.sms, e.sms) : "—"}</div><div><b>${esc(t("g_pace"))}</b>${pill(ST_CLS[st], t("st_" + st))}</div><div><b>${esc(t("cdNeed"))}</b>${need != null ? esc(t("perWeek", fmtN(need))) : "—"}</div></div>
+    ${stackBar(e, 12)}
+    <div class="actions-row"><button class="btn primary" type="button" id="grpCsv">${esc(t("flyGroupCsv"))}</button></div>
+    <section><h3>${esc(t("flyUsers"))} · ${fmtN(bad.length)}</h3>${bad.length ? `<table class="mini"><tbody>${bad.slice(0, 300).map(u => `<tr data-id="${esc(u.id)}" style="cursor:pointer"><td>${esc(u.name || u.upn)}<div class="muted small">${esc(u.upn)}</div></td><td>${catPill(u.cat)}${u.admin ? ` <span class="tag bad">${esc(t("admin"))}</span>` : ""}${u.inactive ? ` <span class="tag warn">${esc(t("inactive"))}</span>` : ""}</td></tr>`).join("")}</tbody></table>${bad.length > 300 ? `<p class="muted small">${esc(t("tkMore", fmtN(bad.length - 300)))}</p>` : ""}` : `<p class="muted">${esc(t("tkEmpty"))}</p>`}</section>`);
+  $("#grpCsv").onclick = () => usersCsv(L.filter(u => u.cat !== "ok").sort((a, b) => CATORDER[a.cat] - CATORDER[b.cat]), `sms-mfa-tracker-${slug(gShow(v))}-${stamp()}.csv`);
+  $$("#flyBody tr[data-id]").forEach(r => r.onclick = () => openUser(r.dataset.id));
+}
+
+/* ---------------- readiness ---------------- */
+function targetsTxt(list){
+  const inc = list || []; if(inc.some(x => x.id === "all_users")) return t("allUsers");
+  const names = inc.map(x => S.raw.groupNames[x.id] || x.id);
+  return names.length <= 2 ? names.join(", ") : t("nGroups", names.length);
+}
+function checks(){
+  const K = S.K, out = [], P = S.raw.polOk ? S.raw.policy : null;
+  const add = (st, title, txt) => out.push({st, title, txt});
+  add(K.sms ? "fail" : "pass", t("c_smsUsers"), K.sms ? t("c_smsUsersY", fmtN(K.sms)) : t("c_smsUsersN"));
+  add(K.admSms ? "fail" : "pass", t("c_adm"), K.admSms ? t("c_admY", fmtN(K.admSms)) : t("c_admN"));
+  add(K.none ? "inv" : "pass", t("c_none"), K.none ? t("c_noneY", fmtN(K.none)) : t("c_noneN"));
+  if(P){
+    const cfgs = P.authenticationMethodConfigurations || [], by = id => cfgs.find(c => (c.id || "").toLowerCase() === id.toLowerCase());
+    const on = c => c && c.state === "enabled", allU = c => (c?.includeTargets || []).some(x => x.id === "all_users");
+    const au = by("MicrosoftAuthenticator");
+    add(!on(au) ? "fail" : allU(au) ? "pass" : "inv", t("c_auth"), !on(au) ? t("c_authOff") : allU(au) ? t("c_authOk", targetsTxt(au.includeTargets)) : t("c_authPart", targetsTxt(au.includeTargets)));
+    const camp = P.registrationEnforcement?.authenticationMethodsRegistrationCampaign;
+    add(camp?.state === "enabled" ? "pass" : camp?.state === "default" ? "inv" : "fail", t("c_camp"), camp?.state === "enabled" ? t("c_campOn", targetsTxt(camp.includeTargets)) : camp?.state === "default" ? t("c_campDef") : t("c_campOff"));
+    const sp = P.systemCredentialPreferences?.state;
+    if(sp) add(sp === "enabled" ? "pass" : sp === "default" ? "pass" : "fail", t("c_sys"), sp === "enabled" ? t("c_sysOn") : sp === "default" ? t("c_sysDef") : t("c_sysOff"));
+    const mig = P.policyMigrationState;
+    if(mig) add(mig === "migrationComplete" ? "pass" : "inv", t("c_mig"), mig === "migrationComplete" ? t("c_migOk") : t("c_migNo", mig));
+    const sms = by("Sms");
+    if(sms){ const ex = (sms.excludeTargets || []).length, signin = (sms.includeTargets || []).some(x => x.isUsableForSignIn);
+      add(!on(sms) ? "pass" : signin ? "fail" : "inv", t("c_sms"), on(sms) ? t("c_smsOn", targetsTxt(sms.includeTargets), ex ? t("excluded", ex <= 2 ? sms.excludeTargets.map(x => S.raw.groupNames[x.id] || x.id).join(", ") : t("nGroups", ex)) : "") + (signin ? t("c_smsSignin") : "") : t("c_smsOff")); }
+    const vo = by("Voice"); if(vo) add(on(vo) ? "inv" : "pass", t("c_voice"), on(vo) ? t("c_voiceOn", targetsTxt(vo.includeTargets)) : t("c_voiceOff"));
+    const tap = by("TemporaryAccessPass"); add(on(tap) ? "pass" : "inv", t("c_tap"), on(tap) ? t("c_tapOn", targetsTxt(tap.includeTargets)) : t("c_tapOff"));
+    const fi = by("Fido2"), pk = cfgs.filter(c => /passkey|fido2/i.test(c.id || "") && on(c));
+    add(pk.length ? "pass" : "inv", t("c_fido"), pk.length ? t("c_fidoOn", targetsTxt((on(fi) ? fi : pk[0]).includeTargets)) : t("c_fidoOff"));
+  }
+  add("na", t("c_fresh"), t("c_freshTxt", fmtDT(S.raw.reportAt)));
+  return out;
+}
+const CK_CLS = {pass:"st-pass", fail:"st-fail", inv:"st-inv", na:"st-na"}, CK_ICO = {pass:["ok", "✓"], fail:["bad", "!"], inv:["warn", "!"], na:["", "·"]};
+function renderReady(){
+  const C = checks();
+  $("#rdSub").textContent = S.raw.polOk ? t("rdSub", fmtDT(S.raw.scannedAt)) : t("rdSubNA");
+  $("#rdList").innerHTML = C.map(c => `<li class="${CK_ICO[c.st][0]}"><i>${CK_ICO[c.st][1]}</i><div><b>${esc(c.title)}</b><small>${esc(c.txt)}</small></div></li>`).join("");
+  const n = C.filter(c => c.st === "fail").length; $("#rdBadge").hidden = !n; $("#rdBadge").textContent = n;
+}
+
+/* ---------------- tracking ---------------- */
+const TKPIS = ["n", "sms", "smsdef", "none", "strong", "phish", "admSms", "inactSms"];
+function compare(){
+  const B = S.base; if(!B) return null;
+  const ids = B.smsIds ? new Set(B.smsIds) : null, now = new Map(S.U.map(u => [u.id, u]));
+  const R = {base:B.kpis, now:S.K, ids:!!ids};
+  if(ids){ R.moved = []; R.still = []; R.gone = 0;
+    ids.forEach(id => { const u = now.get(id); if(!u) R.gone++; else if(u.cat === "sms") R.still.push(u); else R.moved.push(u); });
+    R.added = S.U.filter(u => u.cat === "sms" && !ids.has(u.id)); }
+  return R;
+}
+function renderTrack(){
+  const h = histGet(), C = compare();
+  $("#histSel").innerHTML = `<option value="">${esc(t("tkHistOpt"))}</option>` + h.slice().reverse().map(x => `<option value="${esc(x.takenAt)}">${esc(fmtDT(x.takenAt) + " · " + fmtN(x.kpis.sms) + " " + t("h_sms"))}</option>`).join("");
+  const otherT = S.base?.tenant?.id && S.raw.org?.id && !S.raw.demo && S.base.tenant.id !== S.raw.org.id;
+  $("#tkBaseSub").textContent = S.base ? t("tkBaseIs", fmtDT(S.base.takenAt), fmtN(S.base.kpis.sms), fmtN(S.base.kpis.n)) + (otherT ? " " + t("tkOtherTenant", S.base.tenant.name || S.base.tenant.id) : "") : t("tkNoBase");
+  $("#tkCmpSub").textContent = C ? t("tkCmpSub", fmtDT(S.base.takenAt), fmtDT(S.raw.scannedAt)) : t("tkCmpNone");
+  const good = {n:0, strong:1, phish:1};
+  $("#tkTbl").innerHTML = `<thead><tr><th>${esc(t("tkKpi"))}</th>${C ? `<th>${esc(t("tkBaseCol"))}</th>` : ""}<th>${esc(t("tkNowCol"))}</th>${C ? `<th>${esc(t("tkDelta"))}</th>` : ""}</tr></thead><tbody>` +
+    TKPIS.map(k => { const n = S.K[k], b = C ? C.base[k] : null, d = b == null ? 0 : n - b, sign = good[k] === 0 ? 0 : (good[k] ? 1 : -1) * Math.sign(d);
+      return `<tr style="cursor:default"><td class="t">${esc(t("k_" + k))}</td>${C ? `<td class="num">${b == null ? "—" : fmtN(b)}</td>` : ""}<td class="num"><b>${fmtN(n)}</b></td>${C ? `<td>${!d || b == null ? `<span class="muted">=</span>` : pill(sign > 0 ? "st-pass" : sign < 0 ? "st-fail" : "st-na", (d > 0 ? "+" : "−") + fmtN(Math.abs(d)) + (b ? ` (${d > 0 ? "+" : "−"}${Math.abs(Math.round(d / b * 100))} %)` : ""))}</td>` : ""}</tr>`; }).join("") + "</tbody>";
+  const list = (title, L, extra = "") => `<div class="card"><h2>${esc(t(title))} · ${fmtN(L.length)}</h2>${L.length ? `<table class="mini"><tbody>${L.slice(0, 12).map(u => `<tr data-id="${esc(u.id)}" style="cursor:pointer"><td>${esc(u.name || u.upn)}<div class="muted small">${esc(gShow(gk(u, S.cfg.groupBy)))}</div></td><td>${catPill(u.cat)}</td></tr>`).join("")}</tbody></table>${L.length > 12 ? `<p class="muted small">${esc(t("tkMore", fmtN(L.length - 12)))}</p>` : ""}` : `<p class="muted">${esc(t("tkEmpty"))}</p>`}${extra}</div>`;
+  $("#tkLists").innerHTML = C ? (C.ids ? list("tkMoved", C.moved, C.gone ? `<p class="muted small">${esc(t("tkGoneNote", fmtN(C.gone)))}</p>` : "") + list("tkStill", C.still) + list("tkNew", C.added) : `<div class="card" style="grid-column:1/-1"><p class="muted" style="margin:0">${esc(t("tkNoIds"))}</p></div>`) : "";
+  $$("#tkLists tr[data-id]").forEach(r => r.onclick = () => openUser(r.dataset.id));
+  $("#tkHistTbl").innerHTML = `<thead><tr><th>${esc(t("h_date"))}</th><th>${esc(t("h_n"))}</th><th>${esc(t("h_sms"))}</th><th>${esc(t("h_strong"))}</th><th>${esc(t("h_src"))}</th></tr></thead><tbody>` +
+    h.slice().reverse().map(x => `<tr style="cursor:default"><td>${esc(fmtDT(x.takenAt))}</td><td class="num">${fmtN(x.kpis.n)}</td><td class="num"><b>${fmtN(x.kpis.sms)}</b></td><td class="num">${fmtPct(pct(x.kpis.strong, x.kpis.n))}</td><td>${esc(t(x.src === "file" ? "h_file" : "h_scan"))}</td></tr>`).join("") + "</tbody>";
+  renderStore();
+}
+$("#snapBtn").onclick = () => { const sn = snapshot(); download(`sms-mfa-tracker-snapshot-${slug(sn.tenant.name)}-${stamp()}.json`, JSON.stringify(sn), "application/json"); };
+$("#kpiCsvBtn").onclick = () => {
+  const C = compare();
+  const head = C ? ["KPI", "Baseline " + S.base.takenAt.slice(0, 10), "Now " + S.raw.scannedAt.slice(0, 10), "Change"] : ["KPI", "Now " + S.raw.scannedAt.slice(0, 10)];
+  const rows = TKPIS.map(k => C ? [t("k_" + k), C.base[k] ?? "", S.K[k], C.base[k] == null ? "" : S.K[k] - C.base[k]] : [t("k_" + k), S.K[k]]);
+  const hist = histGet().map(x => [x.takenAt.slice(0, 10), x.kpis.n, x.kpis.sms, x.kpis.smsdef, x.kpis.none, x.kpis.strong]);
+  download(`sms-mfa-tracker-kpis-${stamp()}.csv`, csvOf([head, ...rows, [], ["Date", t("k_n"), t("k_sms"), t("k_smsdef"), t("k_none"), t("k_strong")], ...hist]), "text/csv");
+};
+$("#baseFile").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if(!f) return;
+  try{ const j = JSON.parse(await f.text()); if(!validSnap(j)) throw 0; setBase(j); histPush(j, "file"); persist(); toast(t("tkLoaded")); renderAll(); }
+  catch{ toast(t("tkBadFile")); }
+};
+$("#histFiles").onchange = async e => {
+  const fs = [...e.target.files]; e.target.value = ""; let n = 0;
+  for(const f of fs){ try{ const j = JSON.parse(await f.text()); if(validSnap(j)){ histPush(j, "file"); n++; if(!S.base || (j.smsIds && j.takenAt < S.base.takenAt)) setBase(j); } }catch{} }
+  persist(); toast(n ? t("tkImported", n) : t("tkBadFile")); renderAll();
+};
+$("#histSel").onchange = e => { const v = e.target.value; if(!v) return; const x = histGet().find(h => h.takenAt === v); if(x){ setBase(x); toast(t("tkLoaded")); renderAll(); } };
+$("#baseClear").onclick = () => { S.base = null; delete STORE.base[tenantKey()]; persist(); renderAll(); };
+$("#histClear").onclick = () => { STORE.hist[tenantKey()] = S.raw ? [lite(snapshot(), "scan")] : []; persist(); toast(t("tkCleared")); renderAll(); };
+
+/* ---------------- PowerPoint deck ---------------- */
+function loadLib(){ return new Promise((res, rej) => { if(window.PptxGenJS) return res();
+  // pptxgenjs 3.12.0 shipped with the page (verified against the npm registry): no script from a CDN.
+  // Subresource Integrity: the browser refuses the file if a single byte differs from the published bundle.
+  const s = document.createElement("script"); s.src = "vendor/pptxgen.bundle.js";
+  if(location.protocol !== "file:"){ s.integrity = "sha384-Cck14aA9cifjYolcnjebXRfWGkz5ltHMBiG4px/j8GS+xQcb7OhNQWZYyWjQ+UwQ"; s.crossOrigin = "anonymous"; }
+  s.onload = () => window.PptxGenJS ? res() : rej(new Error("lib")); s.onerror = () => rej(new Error("lib")); document.head.appendChild(s); }); }
+async function deck(){
+  if(!S.raw) return;
+  toast(t("deckBuilding"));
+  try{ await loadLib(); }catch{ toast(t("deckFail")); return; }
+  try{ await buildDeck(); toast(t("deckDone")); }catch(e){ console.warn(e); toast(t("deckFail")); }
+}
+async function buildDeck(){
+  const P = new PptxGenJS(); P.layout = "LAYOUT_WIDE";
+  const tn = S.raw.org?.name || S.cfg.tenant || "Tenant", T0 = trend(), K = S.K, F = "Segoe UI";
+  const C = {ink:"242424", mut:"616161", brand:"0F6CBD", fail:"C50F1F", inv:"8A5300", pass:"107C10", na:"616161", line:"E0E0E0", bg:"F5F5F5"};
+  const STC = {ontrack:C.pass, done:C.pass, risk:C.inv, late:C.fail, nodl:C.na, unknown:C.na, na:C.na};
+  const foot = s => s.addText(`${tn} · ${fmtDT(S.raw.scannedAt)} · SMS MFA Tracker`, {x:.5, y:7.05, w:12.3, h:.3, fontSize:9, color:C.mut, fontFace:F, align:"right"});
+  const head = (s, title, sub) => { s.addText(title, {x:.5, y:.3, w:12.3, h:.6, fontSize:26, bold:true, color:C.ink, fontFace:F}); if(sub) s.addText(sub, {x:.5, y:.88, w:12.3, h:.4, fontSize:13, color:C.mut, fontFace:F}); foot(s); };
+  // 1. title
+  let s = P.addSlide(); s.background = {color:"1B1A19"};
+  s.addText(t("d_title"), {x:.8, y:2.3, w:11.5, h:1, fontSize:40, bold:true, color:"FFFFFF", fontFace:F});
+  s.addText(`${t("d_sub")} · ${tn}`, {x:.8, y:3.3, w:11.5, h:.6, fontSize:20, color:"D0D0D0", fontFace:F});
+  s.addText(`${fmtDate(S.raw.scannedAt)}${T0.D ? " · " + t("bdDeadline") + " " + fmtDate(T0.D) : ""}`, {x:.8, y:4.0, w:11.5, h:.5, fontSize:14, color:"A0A0A0", fontFace:F});
+  // 2. summary
+  s = P.addSlide(); head(s, t("d_sum"), statusText(T0));
+  const box = (i, lbl, val, sub, col) => { const x = .5 + i * 3.1;
+    s.addShape(P.ShapeType.rect, {x, y:1.6, w:2.9, h:1.9, fill:{color:"FFFFFF"}, line:{color:C.line, width:1}});
+    s.addShape(P.ShapeType.rect, {x, y:1.6, w:2.9, h:.08, fill:{color:col}, line:{color:col, width:0}});
+    s.addText(lbl, {x:x + .15, y:1.75, w:2.6, h:.4, fontSize:12, bold:true, color:C.mut, fontFace:F});
+    s.addText(val, {x:x + .15, y:2.15, w:2.6, h:.75, fontSize:String(val).length > 9 ? 22 : 32, bold:true, color:C.ink, fontFace:F});
+    s.addText(sub, {x:x + .15, y:2.9, w:2.6, h:.5, fontSize:11, color:C.mut, fontFace:F}); };
+  box(0, t("k_sms"), fmtN(K.sms), t("kf_sms", fmtPct(pct(K.sms, K.n))), C.fail);
+  box(1, t("k_strong"), fmtPct(pct(K.strong, K.n)), t("kf_strong", fmtN(K.strong)), C.pass);
+  box(2, t("k_admSms"), fmtN(K.admSms), t("kf_admSms"), K.admSms ? C.fail : C.pass);
+  box(3, T0.D ? t("fDeadline") : t("cdNoDl"), T0.D ? fmtDate(T0.D) : "—", T0.D ? (T0.left > 0 ? t("cdLeft", fmtN(T0.left)) : t("cdPast", fmtN(-T0.left))) : "", C.brand);
+  const tl = [[t("g_pace"), t("st_" + T0.st)], [t("cdNeed"), T0.need != null ? t("perWeek", fmtN(Math.ceil(T0.need))) : "—"], [t("cdPace"), T0.pace != null ? t("perWeek", fmtN(Math.round(T0.pace))) : "—"], [t("cdProj"), T0.proj ? fmtDate(T0.proj) : "—"],
+    [t("k_n"), fmtN(K.n)], [t("k_smsdef"), fmtN(K.smsdef)], [t("k_none"), fmtN(K.none)], [t("k_inactSms"), S.raw.signOk ? fmtN(K.inactSms) : "—"]];
+  s.addTable(tl.map(([a, b], i) => [{text:a, options:{color:C.mut}}, {text:b, options:{bold:true, color:i === 0 ? STC[T0.st] : C.ink}}]), {x:.5, y:3.9, w:7.5, colW:[4, 3.5], fontSize:13, fontFace:F, border:{type:"solid", pt:.5, color:C.line}, rowH:.36});
+  // 3. burn-down
+  s = P.addSlide(); head(s, t("d_burn"), t("bdSub"));
+  const png = await svgToPng(burnSvg(T0, PAL_DECK, 1200, 480), 1200, 480);
+  s.addImage({data:png, x:.5, y:1.45, w:12.3, h:4.92});
+  s.addText(statusText(T0), {x:.5, y:6.45, w:12.3, h:.45, fontSize:13, bold:true, color:STC[T0.st], fontFace:F});
+  // 4. groups
+  const f = S.cfg.groupBy, rows = groupRows(f).sort((a, b) => b.sms - a.sms || b.n - a.n), per = 13, pages = Math.max(1, Math.ceil(rows.length / per));
+  const hdr = [t("g_group"), t("g_n"), t("g_sms"), t("g_pct"), t("g_strong"), t("g_delta"), t("g_pace")].map(x => ({text:x, options:{bold:true, color:C.mut, fill:{color:C.bg}}}));
+  for(let p = 0; p < Math.min(pages, 8); p++){
+    s = P.addSlide(); head(s, t("d_groups"), gLabel(f) + (pages > 1 ? " · " + t("d_page", p + 1, pages) : ""));
+    const body = rows.slice(p * per, (p + 1) * per).map(r => [gShow(r.v), fmtN(r.n), {text:fmtN(r.sms), options:{bold:true, color:r.sms ? C.fail : C.pass}}, fmtPct(pct(r.sms, r.n)), fmtPct(pct(r.ok + r.smsdef, r.n)),
+      r.b ? (r.sms - r.b.sms > 0 ? "+" : r.sms - r.b.sms < 0 ? "−" : "") + fmtN(Math.abs(r.sms - r.b.sms)) : "—", {text:t("st_" + r.st), options:{bold:true, color:STC[r.st]}}]);
+    s.addTable([hdr, ...body], {x:.5, y:1.45, w:12.3, colW:[3.9, 1.1, 1.2, 1.3, 1.2, 1.6, 2.0], fontSize:12, fontFace:F, color:C.ink, border:{type:"solid", pt:.5, color:C.line}, rowH:.38});
+  }
+  // 5. readiness
+  const CK = checks(), CKC = {pass:C.pass, fail:C.fail, inv:C.inv, na:C.na}, CKT = {pass:"OK", fail:"!", inv:"!", na:"·"};
+  for(let p = 0; p * 7 < CK.length; p++){
+    s = P.addSlide(); head(s, t("d_ready"), S.raw.polOk ? t("rdSub", fmtDT(S.raw.scannedAt)) : t("rdSubNA"));
+    s.addTable(CK.slice(p * 7, p * 7 + 7).map(c => [{text:CKT[c.st], options:{bold:true, color:CKC[c.st], align:"center"}}, {text:c.title, options:{bold:true}}, c.txt]),
+      {x:.5, y:1.45, w:12.3, colW:[.6, 3.3, 8.4], fontSize:12, fontFace:F, color:C.ink, border:{type:"solid", pt:.5, color:C.line}, valign:"middle"});
+  }
+  // 6. method
+  s = P.addSlide(); head(s, t("d_method"));
+  s.addText(t("d_methodTxt"), {x:.5, y:1.5, w:12.3, h:4.5, fontSize:14, color:C.ink, fontFace:F, valign:"top", paraSpaceAfter:8});
+  await P.writeFile({fileName:`sms-mfa-tracker-${slug(tn)}-${stamp()}.pptx`});
+}
+document.addEventListener("click", e => { if(e.target.closest("[data-deck]")) deck(); });
+
+/* ---------------- render all & init ---------------- */
+function renderAll(){
+  applyI18n(); renderConnect();
+  $$("nav.side a.needdata").forEach(a => a.classList.toggle("off", !S.raw));
+  if(S.raw){
+    if(!S.base) loadBase();
+    renderOverview(); renderGroups(); syncUserUI(); renderUsers(); renderReady(); renderTrack();
+    const notes = [];
+    if(S.raw.demo) notes.push(t("demoOn"));
+    if(!S.raw.signOk) notes.push(t("errSignNA", S.raw.signErr));
+    if(!S.raw.polOk) notes.push(t("errPolNA", S.raw.polErr));
+    if(notes.length) banner(notes.join(" "), S.raw.demo ? "info" : "",
+      S.raw.demo ? `<button class="btn" type="button" id="demoExitBtn">${esc(t("demoExit"))}</button>` : "");
+    else banner("");
+    const dx = $("#demoExitBtn"); if(dx) dx.onclick = signOut;
+    if(flyOpenFn && $("#fly").classList.contains("on")) flyOpenFn();
+  } else { ["#grpBadge", "#smsBadge", "#rdBadge"].forEach(s => $(s).hidden = true); }
+}
+
+/* ---------------- storage in this browser ---------------- */
+function askPass(title, note, confirm, check){ return new Promise(res => { const m = $("#pmodal");
+  $("#pTitle").textContent = title; $("#pNote").textContent = note; $("#pL1").textContent = t("pPass"); $("#pL2").textContent = t("pConfirm");
+  $("#pIn1").value = ""; $("#pIn2").value = ""; $("#pErr").textContent = ""; $("#pL2").hidden = $("#pIn2").hidden = !confirm;
+  $("#pIn1").autocomplete = confirm ? "new-password" : "current-password"; $("#pOk").textContent = t("pOk"); $("#pCancel").textContent = t("pCancel");
+  m.classList.add("on"); setTimeout(() => $("#pIn1").focus(), 30);
+  const done = v => { m.classList.remove("on"); $("#pForm").onsubmit = null; $("#pCancel").onclick = null; $("#pIn1").value = ""; $("#pIn2").value = ""; res(v); };
+  $("#pCancel").onclick = () => done(null);
+  $("#pForm").onsubmit = async e => { e.preventDefault(); const p1 = $("#pIn1").value;
+    if(confirm && p1.length < 12){ $("#pErr").textContent = t("pShort"); return; }
+    if(confirm && p1 !== $("#pIn2").value){ $("#pErr").textContent = t("pMismatch"); return; }
+    $("#pOk").disabled = true; try{ if(check) await check(p1); done(p1); }catch{ $("#pErr").textContent = t("pWrong"); }finally{ $("#pOk").disabled = false; } };
+}); }
+function renderStore(){ const md = VAULT.mode;
+  $("#stState").innerHTML = "<b>" + esc(md === "remember" ? t("stRemem", new Date(VAULT.expires).toLocaleDateString(loc())) : md === "locked" ? t("stLocked") : t("stSession")) + "</b>";
+  $("#stRemember").hidden = md !== "session"; $("#stUnlock").hidden = md !== "locked"; $("#stForget").hidden = md === "session"; }
+$("#stRemember").onclick = async () => { const p = await askPass(t("pRemTitle"), t("pRemNote"), true, async p => { await VAULT.remember(p, storeToSave()); }); if(p){ toast(t("stSaved")); renderStore(); } };
+$("#stUnlock").onclick = async () => { let d = null; await askPass(t("pUnlockTitle"), t("pUnlockNote"), false, async p => { d = await VAULT.unlock(p); });
+  if(d){ const cur = STORE; const hist = {};
+    for(const k of new Set([...Object.keys(d.hist || {}), ...Object.keys(cur.hist)])){ const m = new Map(); [...(d.hist?.[k] || []), ...(cur.hist[k] || [])].forEach(x => m.set(x.takenAt, x)); hist[k] = [...m.values()].sort((a, b) => a.takenAt < b.takenAt ? -1 : 1).slice(-104); }
+    STORE = {hist, base:Object.assign({}, d.base, cur.base)}; persist(); if(S.raw){ loadBase(); renderAll(); } renderStore(); } };
+$("#stForget").onclick = () => { VAULT.forget(); toast(t("stForgot")); renderStore(); };
+$("#stPurge").onclick = () => { VAULT.purge(); try{ Object.keys(localStorage).filter(k => k.startsWith("smt.") && !["smt.lang", "smt.theme"].includes(k)).forEach(k => localStorage.removeItem(k)); }catch{}
+  STORE = {hist:{}, base:{}}; S.base = null; S.cfg = {tenant:"", clientId:"", groupBy:"companyName", deadline:"", inactive:90, guests:false, disabled:false};
+  if(S.raw && !S.raw.demo){ histPush(snapshot(), "scan"); } renderAll(); toast(t("stPurged")); };
+
+(async function init(){
+  applyTheme();
+  renderAll();
+  try{
+    if(await handleRedirect()){ renderAll(); go("connect"); await scan(); return; }
+  }catch(e){ banner(t("errAuth", e.message), "err"); }
+  const h = location.hash.slice(1);
+  go([...DATAVIEWS, "connect", "about"].includes(h) ? h : "connect");
+})();
+</script>
+</body>
+</html>
