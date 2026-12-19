@@ -12,6 +12,8 @@ One HTML page, 100% client-side, read-only. No backend, no telemetry: the data g
 - **Burn-down**: one point per scan, a target line down to zero on the switch-off date, and the current pace extended into a projection.
 - **By group**: any attribute as the subsidiary key (`companyName`, UPN domain, department, country, usage location, `extensionAttribute1-15`), switchable after the scan. For each group: SMS-only users, share, change since the baseline, and a status that compares the pace since the baseline with the pace needed. Click a group to list its users and export them to brief the subsidiary.
 - **Users**: every account in scope with its registered methods, default method, last sign-in, admin flag. Filters, search, CSV export.
+- **Admins, PIM included**: an account counts as admin if it holds an active directory role or is eligible for one in PIM, directly or through a role-assignable group.
+- **Accounts already stuck**: once the migration to the authentication methods policy is complete, accounts that sit in a group excluded from SMS (and from voice) while their only method is the phone are flagged: they cannot complete MFA today.
 - **Cutover readiness**: checks read from the authentication methods policy: Microsoft Authenticator targets, registration campaign, system-preferred MFA, migration state of the legacy MFA and SSPR settings, SMS and voice still enabled (and for whom), SMS sign-in, Temporary Access Pass, FIDO2 and passkeys. Plus a suggested switch-off sequence.
 - **Progress tracking**: every scan is kept as a point (last 104 per tenant). Download a JSON snapshot each week, reload several at once to rebuild the curve, pick a baseline and see who moved off SMS, who is still on it and who is new on it.
 - **Exports**: users CSV, groups CSV, KPIs and history CSV, and a **PowerPoint deck** (summary, burn-down, progress by group, readiness, method), in the page language.
@@ -34,7 +36,7 @@ Scope: enabled member accounts by default; guests and disabled accounts can be i
 
 1. Entra admin center → **App registrations** → **New registration**, single tenant.
 2. **Authentication** → **Add a platform** → **Single-page application** → redirect URI: the exact URL where you open the page, for example `https://brahagou.github.io/sms-mfa-tracker/` (the page shows the value to copy).
-3. **API permissions** → Microsoft Graph → **Delegated**: `AuditLog.Read.All`, `Directory.Read.All`, `Policy.Read.All` → **Grant admin consent**.
+3. **API permissions** → Microsoft Graph → **Delegated**: `AuditLog.Read.All`, `Directory.Read.All`, `Policy.Read.All`, `RoleEligibilitySchedule.Read.Directory` → **Grant admin consent**.
 4. Open the page, enter the tenant ID, the client ID and the switch-off date, sign in.
 
 No client secret: the page uses the authorization code flow with PKCE.
@@ -45,9 +47,9 @@ No client secret: the page uses the authorization code flow with PKCE.
 # Sign in with the right to create an app registration and grant consent
 Connect-MgGraph -Scopes 'Application.ReadWrite.All','DelegatedPermissionGrant.ReadWrite.All'
 
-# Find Microsoft Graph and the ids of the three delegated permissions by name
+# Find Microsoft Graph and the ids of the four delegated permissions by name
 $graph  = Get-MgServicePrincipal -Filter "appId eq '00000003-0000-0000-c000-000000000000'"
-$scopes = 'AuditLog.Read.All','Directory.Read.All','Policy.Read.All'
+$scopes = 'AuditLog.Read.All','Directory.Read.All','Policy.Read.All','RoleEligibilitySchedule.Read.Directory'
 $access = $graph.Oauth2PermissionScopes | Where-Object Value -in $scopes |
           ForEach-Object { @{ Id = $_.Id; Type = 'Scope' } }
 
@@ -56,7 +58,7 @@ $app = New-MgApplication -DisplayName 'SMS MFA Tracker' -SignInAudience AzureADM
   -Spa @{ RedirectUris = @('https://brahagou.github.io/sms-mfa-tracker/') } `
   -RequiredResourceAccess @{ ResourceAppId = $graph.AppId; ResourceAccess = $access }
 
-# Create its service principal, then grant tenant-wide admin consent for the three scopes
+# Create its service principal, then grant tenant-wide admin consent for the four scopes
 $sp = New-MgServicePrincipal -AppId $app.AppId
 New-MgOauth2PermissionGrant -ClientId $sp.Id -ConsentType AllPrincipals -ResourceId $graph.Id `
   -Scope ($scopes -join ' ') | Out-Null
@@ -70,10 +72,11 @@ New-MgOauth2PermissionGrant -ClientId $sp.Id -ConsentType AllPrincipals -Resourc
 - A read role: **Global Reader**, or **Reports Reader** plus **Security Reader**.
 - **Entra ID P1 or P2** for the registration report (`userRegistrationDetails`) and for sign-in activity. Without sign-in activity, everything works except the inactive flag.
 - Without `Policy.Read.All`, the readiness checks only use the user data.
+- Without `RoleEligibilitySchedule.Read.Directory`, only admins with an active role are flagged: admins who are only eligible in PIM look like regular users.
 
 ## Under the hood
 
-- Microsoft Graph: `v1.0/users` (attributes, `signInActivity`), `v1.0/reports/authenticationMethods/userRegistrationDetails`, `beta/policies/authenticationMethodsPolicy`, `v1.0/groups/{id}` for the names of policy targets. Pages of 999, retry on throttling.
+- Microsoft Graph: `v1.0/users` (attributes, `signInActivity`), `v1.0/reports/authenticationMethods/userRegistrationDetails`, `beta/policies/authenticationMethodsPolicy`, `v1.0/groups/{id}` and `/transitiveMembers` for policy targets, `v1.0/roleManagement/directory/roleEligibilityScheduleInstances` for eligible admins. Pages of 999, retry on throttling.
 - The PowerPoint library (pptxgenjs 3.12.0) ships with the page in `docs/vendor/`, checked against the npm registry, and loads with Subresource Integrity: no script comes from a CDN.
 
 ## Security and data handling
@@ -87,6 +90,8 @@ New-MgOauth2PermissionGrant -ClientId $sp.Id -ConsentType AllPrincipals -Resourc
 
 - A Content Security Policy limits connections to `login.microsoftonline.com` and `graph.microsoft.com`, and scripts to the page itself.
 - Snapshots you download are clear-text JSON with object IDs; CSV exports contain names and UPNs: handle them as personal data.
+- CSV cells that start with `=`, `+`, `-` or `@` are prefixed with `'` so a crafted display name cannot run as a formula in Excel.
+- Snapshots from another tenant are refused when rebuilding the history; the burn-down only uses points taken with the current scope.
 
 ## Run locally
 

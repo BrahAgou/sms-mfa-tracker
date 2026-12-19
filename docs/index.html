@@ -445,7 +445,7 @@ ul.todo li small{color:var(--text-2)}
 const VERSION = "1.0";
 const TOOL = "sms-mfa-tracker";
 const GRAPH = "https://graph.microsoft.com";
-const SCOPES = "openid profile offline_access https://graph.microsoft.com/AuditLog.Read.All https://graph.microsoft.com/Directory.Read.All https://graph.microsoft.com/Policy.Read.All";
+const SCOPES = "openid profile offline_access https://graph.microsoft.com/AuditLog.Read.All https://graph.microsoft.com/Directory.Read.All https://graph.microsoft.com/Policy.Read.All https://graph.microsoft.com/RoleEligibilitySchedule.Read.Directory";
 const REDIRECT = location.origin + location.pathname;
 const DAY = 864e5, WEEK = 7 * DAY;
 const $ = s => document.querySelector(s);
@@ -553,15 +553,16 @@ en:{
   steps:[
     "Entra admin center → <b>App registrations</b> → <b>New registration</b>. Name: <code>SMS MFA Tracker</code>, single tenant.",
     "<b>Authentication</b> → <b>Add a platform</b> → <b>Single-page application</b> → paste the redirect URI shown on the left.",
-    "<b>API permissions</b> → Microsoft Graph → <b>Delegated</b>: <code>AuditLog.Read.All</code>, <code>Directory.Read.All</code> and <code>Policy.Read.All</code>, then <b>Grant admin consent</b>.",
+    "<b>API permissions</b> → Microsoft Graph → <b>Delegated</b>: <code>AuditLog.Read.All</code>, <code>Directory.Read.All</code>, <code>Policy.Read.All</code> and <code>RoleEligibilitySchedule.Read.Directory</code> (eligible PIM admins), then <b>Grant admin consent</b>.",
     "Sign in with an account that holds a read role: <b>Global Reader</b>, or <b>Reports Reader</b> plus <b>Security Reader</b>. The registration report and sign-in activity need Entra ID P1 or P2.",
     "Copy the <b>Application (client) ID</b> and the <b>Directory (tenant) ID</b> into the form."
   ],
   cnSetup:"Setup (once per tenant)", cnSetupSub:"No client secret: the page uses the authorization code flow with PKCE.",
-  stOrg:"Organization", stUsers:"Users, attributes and last sign-in", stReg:"Registered authentication methods", stPol:"Authentication methods policy",
+  stOrg:"Organization", stUsers:"Users, attributes and last sign-in", stReg:"Registered authentication methods", stPol:"Authentication methods policy", stPim:"Eligible admin roles (PIM)",
   errAuth:"Sign-in failed: {0}", errExpired:"Your session has expired. Sign in again to rescan.", errGraph:"Graph error: {0}",
   errReg:"The registration report cannot be read ({0}). It needs the AuditLog.Read.All consent, the Reports Reader, Security Reader or Global Reader role, and Entra ID P1 or P2.",
   errSignNA:"Sign-in activity is not available ({0}): inactive accounts cannot be spotted.", errPolNA:"The authentication methods policy is not available ({0}): the readiness checks only use the user data. Check the Policy.Read.All consent.",
+  errPimNA:"Eligible admin roles (PIM) are not available ({0}): only active admins are flagged. Check the RoleEligibilitySchedule.Read.Directory consent.", eligible:"Admin (PIM eligible)", smsCut:"SMS already off", c_pim:"Eligible admin roles (PIM)", c_cut:"Already cut off and still on SMS only", c_cutY:"{0} accounts are in a group excluded from SMS (and from voice), with no other method: they cannot complete MFA today. Issue a Temporary Access Pass.", c_cutN:"Nobody is stuck in a group where SMS is already off.", r_cut:"SMS is already off for this account (excluded group) and it has no other method: it cannot complete MFA. Issue a Temporary Access Pass now.", tkSkipScope:"{0} points taken with another scope (guests, disabled accounts) are left out of the curve.", tkOtherFile:"{0} from another tenant skipped", d_more:"{0} more groups: see the groups CSV.",
   needCfg:"Enter the tenant and the client ID first.",
   demoOn:"Sample data: a fictitious tenant to explore the page, with 12 weeks of history.", demoExit:"Leave the demo",
   ovIntro:"{0} accounts in scope, report from Microsoft refreshed on {1}. Scanned on {2}.",
@@ -655,15 +656,16 @@ fr:{
   steps:[
     "Centre d'administration Entra → <b>Inscriptions d'applications</b> → <b>Nouvelle inscription</b>. Nom : <code>SMS MFA Tracker</code>, locataire unique.",
     "<b>Authentification</b> → <b>Ajouter une plateforme</b> → <b>Application monopage</b> → collez l'URI de redirection affichée à gauche.",
-    "<b>Autorisations d'API</b> → Microsoft Graph → <b>Déléguées</b> : <code>AuditLog.Read.All</code>, <code>Directory.Read.All</code> et <code>Policy.Read.All</code>, puis <b>Accorder un consentement administrateur</b>.",
+    "<b>Autorisations d'API</b> → Microsoft Graph → <b>Déléguées</b> : <code>AuditLog.Read.All</code>, <code>Directory.Read.All</code>, <code>Policy.Read.All</code> et <code>RoleEligibilitySchedule.Read.Directory</code> (admins éligibles PIM), puis <b>Accorder un consentement administrateur</b>.",
     "Connectez-vous avec un compte qui a un rôle de lecture : <b>Lecteur général</b>, ou <b>Lecteur de rapports</b> plus <b>Lecteur de sécurité</b>. Le rapport d'inscription et l'activité de connexion demandent Entra ID P1 ou P2.",
     "Copiez l'<b>ID d'application (client)</b> et l'<b>ID de l'annuaire (locataire)</b> dans le formulaire."
   ],
   cnSetup:"Configuration (une fois par tenant)", cnSetupSub:"Pas de secret client : la page utilise le flux code d'autorisation avec PKCE.",
-  stOrg:"Organisation", stUsers:"Utilisateurs, attributs et dernière connexion", stReg:"Méthodes d'authentification enregistrées", stPol:"Stratégie de méthodes d'authentification",
+  stOrg:"Organisation", stUsers:"Utilisateurs, attributs et dernière connexion", stReg:"Méthodes d'authentification enregistrées", stPol:"Stratégie de méthodes d'authentification", stPim:"Rôles admin éligibles (PIM)",
   errAuth:"Échec de la connexion : {0}", errExpired:"Votre session a expiré. Reconnectez-vous pour relancer l'analyse.", errGraph:"Erreur Graph : {0}",
   errReg:"Le rapport d'inscription est illisible ({0}). Il faut le consentement AuditLog.Read.All, le rôle Lecteur de rapports, Lecteur de sécurité ou Lecteur général, et Entra ID P1 ou P2.",
   errSignNA:"L'activité de connexion n'est pas disponible ({0}) : impossible de repérer les comptes inactifs.", errPolNA:"La stratégie de méthodes d'authentification n'est pas disponible ({0}) : les contrôles ne s'appuient que sur les données utilisateurs. Vérifiez le consentement Policy.Read.All.",
+  errPimNA:"Les rôles admin éligibles (PIM) ne sont pas disponibles ({0}) : seuls les admins actifs sont repérés. Vérifiez le consentement RoleEligibilitySchedule.Read.Directory.", eligible:"Admin (éligible PIM)", smsCut:"SMS déjà coupé", c_pim:"Rôles admin éligibles (PIM)", c_cut:"Déjà coupés et toujours en SMS seul", c_cutY:"{0} comptes sont dans un groupe exclu du SMS (et de l'appel), sans autre méthode : ils ne peuvent pas faire le MFA aujourd'hui. Délivrez un Temporary Access Pass.", c_cutN:"Personne n'est bloqué dans un groupe où le SMS est déjà coupé.", r_cut:"Le SMS est déjà coupé pour ce compte (groupe exclu) et il n'a aucune autre méthode : il ne peut pas faire le MFA. Délivrer un Temporary Access Pass maintenant.", tkSkipScope:"{0} points pris avec un autre périmètre (invités, comptes désactivés) sont exclus de la courbe.", tkOtherFile:"{0} d'un autre tenant ignorés", d_more:"{0} groupes de plus : voir le CSV des groupes.",
   needCfg:"Renseignez d'abord le tenant et l'ID client.",
   demoOn:"Données d'exemple : un tenant fictif pour explorer la page, avec 12 semaines d'historique.", demoExit:"Quitter la démo",
   ovIntro:"{0} comptes dans le périmètre, rapport Microsoft actualisé le {1}. Analyse du {2}.",
@@ -800,9 +802,9 @@ function gk(u, f){
 
 /* ---------------- KPIs & aggregates ---------------- */
 function kpisOf(L, catOf = u => u.cat){
-  const k = {n:L.length, sms:0, smsdef:0, none:0, ok:0, strong:0, phish:0, admSms:0, inactSms:0};
+  const k = {n:L.length, sms:0, smsdef:0, none:0, ok:0, strong:0, phish:0, admSms:0, inactSms:0, cut:0};
   for(const u of L){ const c = catOf(u); k[c]++; if(c === "ok" || c === "smsdef") k.strong++; if(u.phish && c !== "sms" && c !== "none") k.phish++;
-    if(c === "sms"){ if(u.admin) k.admSms++; if(u.inactive) k.inactSms++; } }
+    if(c === "sms"){ if(u.admin) k.admSms++; if(u.inactive) k.inactSms++; if(u.smsCut) k.cut++; } }
   return k;
 }
 function aggGroups(L, catOf = u => u.cat){
@@ -832,7 +834,9 @@ function deadline(){
   return new Date(+m[1], +m[2] - 1, +m[3], 23, 59).getTime();
 }
 function trend(){
-  const pts = histGet().map(h => ({d:new Date(h.takenAt).getTime(), v:h.kpis.sms}));
+  const same = h => !h.scope || (!!h.scope.guests === !!S.cfg.guests && !!h.scope.disabled === !!S.cfg.disabled);
+  const all = histGet(), skipped = all.filter(h => !same(h)).length;
+  const pts = all.filter(same).map(h => ({d:new Date(h.takenAt).getTime(), v:h.kpis.sms}));
   if(S.raw){ const d = new Date(S.raw.scannedAt).getTime(); const i = pts.findIndex(p => p.d === d); if(i >= 0) pts[i].v = S.K.sms; else pts.push({d, v:S.K.sms}); }
   pts.sort((a, b) => a.d - b.d);
   const last = pts[pts.length - 1], cur = S.K ? S.K.sms : 0;
@@ -850,7 +854,7 @@ function trend(){
   if(cur === 0) st = "done"; else if(!D) st = "nodl"; else if(left <= 0) st = "late";
   else if(slope === null) st = "unknown"; else if(proj === null) st = "late";
   else st = proj <= D ? "ontrack" : (pace >= need * 0.75 ? "risk" : "late");
-  return {pts, slope, pace, need, proj, left, D, st, cur};
+  return {pts, slope, pace, need, proj, left, D, st, cur, skipped};
 }
 const ST_CLS = {ontrack:"st-pass", done:"st-pass", risk:"st-inv", late:"st-fail", nodl:"st-na", unknown:"st-na", na:"st-na"};
 function statusText(T0){
@@ -948,7 +952,7 @@ async function copy(txt){ try{ await navigator.clipboard.writeText(txt); toast(t
 function download(name, text, type = "text/plain"){
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
-const csvQ = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+const csvQ = v => { let s = String(v ?? ""); if(/^[=+\-@\t\r]/.test(s) && typeof v !== "number") s = "'" + s; return `"${s.replace(/"/g, '""')}"`; }; // neutralise formulas (CSV injection)
 const csvOf = rows => "\uFEFF" + rows.map(r => r.map(csvQ).join(";")).join("\r\n");
 
 /* ---------------- auth (PKCE, redirect flow) ---------------- */
@@ -1038,8 +1042,8 @@ const maxDate = (...a) => a.filter(Boolean).sort().pop() || null;
 async function scan(){
   banner("");
   $("#signInBtn").disabled = $("#reloadBtn").disabled = true;
-  progressUI(["Org", "Users", "Reg", "Pol"]);
-  const raw = {demo:false, scannedAt:new Date().toISOString(), reportAt:null, org:null, users:[], signOk:false, signErr:"", policy:null, polOk:false, polErr:"", groupNames:{}};
+  progressUI(["Org", "Users", "Reg", "Pol", "Pim"]);
+  const raw = {demo:false, scannedAt:new Date().toISOString(), reportAt:null, org:null, users:[], signOk:false, signErr:"", policy:null, polOk:false, polErr:"", pimOk:false, pimErr:"", groupNames:{}};
   try{
     prog("Org", "run");
     try{ const o = await g("/v1.0/organization?$select=id,displayName"); raw.org = {id:o.value?.[0]?.id || "", name:o.value?.[0]?.displayName || ""}; prog("Org", "done", raw.org.name); }
@@ -1085,6 +1089,32 @@ async function scan(){
       for(const id of [...ids].slice(0, 40)){ try{ const gr = await g(`/v1.0/groups/${encodeURIComponent(id)}?$select=displayName`); raw.groupNames[id] = gr.displayName; }catch(e){ if(e.expired) throw e; } }
       prog("Pol", "done", raw.policy.policyMigrationState || "");
     }catch(e){ if(e.expired) throw e; raw.polErr = e.message; prog("Pol", "warn", t("na")); }
+
+    /* accounts stuck: excluded from SMS (and voice) while their only method is the phone */
+    if(raw.polOk){
+      const cfgs = raw.policy.authenticationMethodConfigurations || [], by = id => cfgs.find(c => (c.id || "").toLowerCase() === id);
+      const sms = by("sms"), voice = by("voice");
+      const members = async list => { const s = new Set(); for(const x of (list || []).filter(x => x.id !== "all_users").slice(0, 30)){
+        try{ (await gAll(`/v1.0/groups/${encodeURIComponent(x.id)}/transitiveMembers/microsoft.graph.user?$select=id&$top=999`)).forEach(m => s.add(m.id)); }catch(e){ if(e.expired) throw e; } } return s; };
+      // Only meaningful once the legacy MFA / SSPR settings no longer apply: before that they may still allow SMS.
+      if(sms && raw.policy.policyMigrationState === "migrationComplete"){
+        const smsOff = sms.state === "enabled" ? await members(sms.excludeTargets) : null;            // null = method off for everyone
+        const voiceOff = voice && voice.state === "enabled" ? await members(voice.excludeTargets) : null;
+        raw.users.forEach(u => { u.smsCut = (smsOff === null || smsOff.has(u.id)) && (voiceOff === null || voiceOff.has(u.id)); });
+        raw.cutOk = true;
+      }
+    }
+
+    /* PIM: users eligible for a directory role (directly or through a role-assignable group) */
+    prog("Pim", "run");
+    try{
+      const el = await gAll("/v1.0/roleManagement/directory/roleEligibilityScheduleInstances?$select=principalId", n => prog("Pim", "run", n));
+      const uid = new Set(raw.users.map(u => u.id)), ids = new Set(), groups = new Set();
+      el.forEach(e => uid.has(e.principalId) ? ids.add(e.principalId) : groups.add(e.principalId));
+      for(const gid of [...groups].slice(0, 60)){ try{ (await gAll(`/v1.0/groups/${encodeURIComponent(gid)}/transitiveMembers/microsoft.graph.user?$select=id&$top=999`)).forEach(m => ids.add(m.id)); }catch(e){ if(e.expired) throw e; } }
+      raw.users.forEach(u => { if(ids.has(u.id)){ u.eligible = true; u.admin = true; } });
+      raw.pimOk = true; prog("Pim", "done", ids.size);
+    }catch(e){ if(e.expired) throw e; raw.pimErr = e.message; prog("Pim", "warn", t("na")); }
   }catch(e){
     $("#signInBtn").disabled = $("#reloadBtn").disabled = false;
     if(e.expired){ TOK.v = null; banner(t("errExpired"), "err"); renderConnect(); }
@@ -1146,14 +1176,16 @@ function demoData(){
       company:co, dept, country:ctry, usage:ctry, ext:{1:code}, last:inact ? (R() < .3 ? null : new Date(now - (120 + R() * 300) * DAY).toISOString()) : new Date(now - R() * 20 * DAY).toISOString(),
       admin, methods, pref, def:pref === "push" ? "microsoftAuthenticatorPush" : pref === "sms" ? "sms" : "none", sysPref, sspr:R() < .7, regAt:new Date(now - R() * 200 * DAY).toISOString()};
     if(cat !== "sms" && cat !== "none" && R() < Math.min(.75, pp * mig)) u._was = 1 + Math.floor(R() * R() * 12 + R() * 1.5); // migrated this many weeks ago (more recently than earlier)
+    if(code === "ENT-ES" && cat === "sms" && R() < .7) u.smsCut = true;
+    if(!admin && R() < .006){ u.admin = true; u.eligible = true; }
     users.push(u);
   }
-  const pol = {policyMigrationState:"migrationInProgress", systemCredentialPreferences:{state:"default"},
+  const pol = {policyMigrationState:"migrationComplete", systemCredentialPreferences:{state:"default"},
     registrationEnforcement:{authenticationMethodsRegistrationCampaign:{state:"enabled", snoozeDurationInDays:1, includeTargets:[{id:"g-sms", targetType:"group", targetedAuthenticationMethod:"microsoftAuthenticator"}], excludeTargets:[]}},
     authenticationMethodConfigurations:[{id:"Sms", state:"enabled", includeTargets:[{id:"all_users", targetType:"group", isUsableForSignIn:false}], excludeTargets:[{id:"g-done", targetType:"group"}]},
       {id:"Voice", state:"enabled", includeTargets:[{id:"all_users", targetType:"group"}]}, {id:"MicrosoftAuthenticator", state:"enabled", includeTargets:[{id:"all_users", targetType:"group"}]},
       {id:"Fido2", state:"enabled", includeTargets:[{id:"g-adm", targetType:"group"}]}, {id:"TemporaryAccessPass", state:"disabled", includeTargets:[]}, {id:"SoftwareOath", state:"enabled", includeTargets:[{id:"all_users", targetType:"group"}]}]};
-  return {demo:true, scannedAt:new Date().toISOString(), reportAt:new Date(now - 5 * 3600e3).toISOString(), org:{id:"demo", name:"Contoso (demo)"}, users, signOk:true, signErr:"",
+  return {demo:true, scannedAt:new Date().toISOString(), reportAt:new Date(now - 5 * 3600e3).toISOString(), org:{id:"demo", name:"Contoso (demo)"}, users, signOk:true, signErr:"", pimOk:true, pimErr:"", cutOk:true,
     policy:pol, polOk:true, polErr:"", groupNames:{"g-sms":"MFA – users still on SMS", "g-done":"MFA – SMS switched off (migrated entities)", "g-adm":"Admins – phishing-resistant"}};
 }
 function startDemo(){
@@ -1250,12 +1282,12 @@ function renderOverview(){
   $("#kpis").innerHTML = kp.map(([k, v, f, c], i) => `<div class="card kpi" style="--c:${c}" data-i="${i}" tabindex="0" role="button"><div class="lbl">${esc(t("k_" + k))}</div><div class="v">${typeof v === "number" ? fmtN(v) : esc(v)}</div><div class="foot">${esc(f)}</div></div>`).join("");
   $$("#kpis .kpi").forEach(e => { const fl = kp[+e.dataset.i][4]; const open = () => { resetUserFilters(); Object.assign(S.uf, fl); syncUserUI(); renderUsers(); go("users"); };
     e.onclick = open; e.onkeydown = ev => { if(ev.key === "Enter" || ev.key === " "){ ev.preventDefault(); open(); } }; });
-  $("#bdSub").textContent = t("bdSub") + (T0.pts.length < 2 ? " " + t("bdEmpty") : "");
+  $("#bdSub").textContent = t("bdSub") + (T0.pts.length < 2 ? " " + t("bdEmpty") : "") + (T0.skipped ? " " + t("tkSkipScope", T0.skipped) : "");
   $("#burn").innerHTML = burnSvg(T0, PAL_PAGE);
   const f = S.cfg.groupBy, rows = groupRows(f).sort((a, b) => b.sms - a.sms || b.n - a.n).slice(0, 10);
   $("#topTitle").textContent = t("topTitle", gLabel(f));
   $("#topTbl").innerHTML = `<thead><tr><th>${esc(t("g_group"))}</th><th>${esc(t("g_n"))}</th><th>${esc(t("g_sms"))}</th><th>${esc(t("g_pct"))}</th><th class="hide-sm">${esc(t("g_delta"))}</th><th>${esc(t("g_pace"))}</th></tr></thead><tbody>` +
-    rows.map(r => `<tr data-g="${esc(r.v)}"><td class="t">${esc(gShow(r.v))}</td><td class="num">${fmtN(r.n)}</td><td class="num"><b>${fmtN(r.sms)}</b></td><td class="num">${fmtPct(pct(r.sms, r.n))}</td><td class="hide-sm">${deltaCell(r.b?.sms, r.sms)}</td><td>${pill(ST_CLS[r.st], t("st_" + r.st))}</td></tr>`).join("") + "</tbody>";
+    rows.map(r => `<tr tabindex="0" data-g="${esc(r.v)}"><td class="t">${esc(gShow(r.v))}</td><td class="num">${fmtN(r.n)}</td><td class="num"><b>${fmtN(r.sms)}</b></td><td class="num">${fmtPct(pct(r.sms, r.n))}</td><td class="hide-sm">${deltaCell(r.b?.sms, r.sms)}</td><td>${pill(ST_CLS[r.st], t("st_" + r.st))}</td></tr>`).join("") + "</tbody>";
   $$("#topTbl tr[data-g]").forEach(r => r.onclick = () => openGroup(r.dataset.g));
   $("#dist").innerHTML = `<div class="stack">${CATS.map(c => K[c] ? `<span style="--c:${CATCOL[c]};width:${K[c] / Math.max(1, K.n) * 100}%"></span>` : "").join("")}</div>
     <div class="legend">${CATS.map(c => `<button type="button" data-cat="${c}" style="--c:${CATCOL[c]}"><i></i><span>${esc(t("cat_" + c))}<br><small class="muted">${esc(t("catd_" + c))}</small></span><b>${fmtN(K[c])} · ${fmtPct(pct(K[c], K.n))}</b></button>`).join("")}</div>
@@ -1276,7 +1308,7 @@ function renderGroups(){
   rows.sort(srt);
   $("#gCount").textContent = t("gCount", fmtN(rows.length));
   $("#gTbl").innerHTML = `<thead><tr><th>${esc(t("g_group"))}</th><th>${esc(t("g_n"))}</th><th>${esc(t("g_sms"))}</th><th>${esc(t("g_pct"))}</th><th class="hide-sm">${esc(t("g_smsdef"))}</th><th class="hide-sm">${esc(t("g_none"))}</th><th>${esc(t("g_strong"))}</th><th>${esc(t("g_delta"))}</th><th>${esc(t("g_pace"))}</th><th class="hide-sm" style="width:18%">${esc(t("g_bar"))}</th></tr></thead><tbody>` +
-    rows.slice(0, 500).map(r => `<tr data-g="${esc(r.v)}"><td class="t">${esc(gShow(r.v))}</td><td class="num">${fmtN(r.n)}</td><td class="num"><b>${fmtN(r.sms)}</b></td><td class="num">${fmtPct(pct(r.sms, r.n))}</td><td class="num hide-sm">${fmtN(r.smsdef)}</td><td class="num hide-sm">${fmtN(r.none)}</td><td class="num">${fmtPct(pct(r.ok + r.smsdef, r.n))}</td><td>${deltaCell(r.b?.sms, r.sms)}</td><td>${pill(ST_CLS[r.st], t("st_" + r.st))}</td><td class="hide-sm">${stackBar(r)}</td></tr>`).join("") + "</tbody>";
+    rows.slice(0, 500).map(r => `<tr tabindex="0" data-g="${esc(r.v)}"><td class="t">${esc(gShow(r.v))}</td><td class="num">${fmtN(r.n)}</td><td class="num"><b>${fmtN(r.sms)}</b></td><td class="num">${fmtPct(pct(r.sms, r.n))}</td><td class="num hide-sm">${fmtN(r.smsdef)}</td><td class="num hide-sm">${fmtN(r.none)}</td><td class="num">${fmtPct(pct(r.ok + r.smsdef, r.n))}</td><td>${deltaCell(r.b?.sms, r.sms)}</td><td>${pill(ST_CLS[r.st], t("st_" + r.st))}</td><td class="hide-sm">${stackBar(r)}</td></tr>`).join("") + "</tbody>";
   $$("#gTbl tr[data-g]").forEach(r => r.onclick = () => openGroup(r.dataset.g));
   const late = groupRows(f).filter(r => r.st === "late").length;
   $("#grpBadge").hidden = !late; $("#grpBadge").textContent = late;
@@ -1311,8 +1343,8 @@ function filteredUsers(){
     .sort((a, b) => CATORDER[a.cat] - CATORDER[b.cat] || (b.admin - a.admin) || a.name.localeCompare(b.name));
 }
 function userRow(u){
-  const tags = [u.admin ? `<span class="tag bad">${esc(t("admin"))}</span>` : "", u.type === "Guest" ? `<span class="tag">${esc(t("guest"))}</span>` : "", !u.enabled ? `<span class="tag">${esc(t("disabled"))}</span>` : "", u.inactive ? `<span class="tag warn">${esc(t("inactive"))}</span>` : ""].join("");
-  return `<tr data-id="${esc(u.id)}"><td><div class="t">${esc(u.name || u.upn)}</div><div class="id">${esc(u.upn)}</div>${tags ? `<div class="meta">${tags}</div>` : ""}</td><td>${esc(gShow(gk(u, S.cfg.groupBy)))}</td><td>${catPill(u.cat)}</td>
+  const tags = [u.admin ? `<span class="tag bad">${esc(u.eligible ? t("eligible") : t("admin"))}</span>` : "", u.smsCut && u.cat === "sms" ? `<span class="tag bad">${esc(t("smsCut"))}</span>` : "", u.type === "Guest" ? `<span class="tag">${esc(t("guest"))}</span>` : "", !u.enabled ? `<span class="tag">${esc(t("disabled"))}</span>` : "", u.inactive ? `<span class="tag warn">${esc(t("inactive"))}</span>` : ""].join("");
+  return `<tr tabindex="0" data-id="${esc(u.id)}"><td><div class="t">${esc(u.name || u.upn)}</div><div class="id">${esc(u.upn)}</div>${tags ? `<div class="meta">${tags}</div>` : ""}</td><td>${esc(gShow(gk(u, S.cfg.groupBy)))}</td><td>${catPill(u.cat)}</td>
     <td><div class="perms">${u.methods.length ? u.methods.map(mTag).join("") : `<span class="muted">—</span>`}</div></td><td class="hide-sm">${esc(defName(u))}${u.sysPref ? `<div class="muted small">${esc(t("sysPref"))}</div>` : ""}</td><td class="hide-sm">${u.last ? esc(fmtDate(u.last)) : `<span class="muted">${S.raw.signOk ? esc(t("never")) : "—"}</span>`}</td></tr>`;
 }
 function renderUsers(){
@@ -1330,8 +1362,8 @@ $("#uReset").onclick = () => { resetUserFilters(); syncUserUI(); renderUsers(); 
 $("#uMore").onclick = () => { S.ulim += 500; renderUsers(); };
 function usersCsv(L, name){
   const f = S.cfg.groupBy;
-  download(name, csvOf([["UPN", "Display name", gLabel(f), "Company", "UPN domain", "Department", "Country", "Category", "Registered methods", "Default method", "System-preferred MFA", "Admin", "Enabled", "User type", "Last sign-in", "Inactive"],
-    ...L.map(u => [u.upn, u.name, gShow(gk(u, f)), u.company, gk(u, "domain"), u.dept, u.country, t("cat_" + u.cat), u.methods.map(mName).join(", "), defName(u), u.sysPref ? "yes" : "no", u.admin ? "yes" : "no", u.enabled ? "yes" : "no", u.type, u.last ? u.last.slice(0, 10) : "", S.raw.signOk ? (u.inactive ? "yes" : "no") : ""])]), "text/csv");
+  download(name, csvOf([["UPN", "Display name", gLabel(f), "Company", "UPN domain", "Department", "Country", "Category", "Registered methods", "Default method", "System-preferred MFA", "Admin", "Enabled", "User type", "Last sign-in", "Inactive", "PIM eligible", "SMS already off"],
+    ...L.map(u => [u.upn, u.name, gShow(gk(u, f)), u.company, gk(u, "domain"), u.dept, u.country, t("cat_" + u.cat), u.methods.map(mName).join(", "), defName(u), u.sysPref ? "yes" : "no", u.admin ? "yes" : "no", u.enabled ? "yes" : "no", u.type, u.last ? u.last.slice(0, 10) : "", S.raw.signOk ? (u.inactive ? "yes" : "no") : "", u.eligible ? "yes" : "no", u.smsCut ? "yes" : "no"])]), "text/csv");
 }
 $("#uCsv").onclick = () => usersCsv(filteredUsers(), `sms-mfa-tracker-users-${stamp()}.csv`);
 document.addEventListener("click", e => { if(e.target.closest("[data-csvusers]")) usersCsv(S.U.slice().sort((a, b) => CATORDER[a.cat] - CATORDER[b.cat] || a.name.localeCompare(b.name)), `sms-mfa-tracker-users-${stamp()}.csv`); });
@@ -1344,9 +1376,11 @@ function showFly(title, sub, html){
 }
 function closeFly(){ $("#fly").classList.remove("on"); $("#scrim").classList.remove("on"); flyOpenFn = null; }
 $("#flyClose").onclick = closeFly; $("#scrim").onclick = closeFly;
+document.addEventListener("keydown", e => { if(e.key === "Enter" && e.target.matches?.("tr[tabindex]")){ e.preventDefault(); e.target.click(); } });
 document.addEventListener("keydown", e => { if(e.key === "Escape" && $("#fly").classList.contains("on")) closeFly(); });
 function recoFor(u){
   const D = deadline(), out = [];
+  if(u.cat === "sms" && u.smsCut) out.push(["bad", "!", t("r_cut")]);
   if(u.cat === "sms") out.push(["bad", "!", D ? t("r_sms", fmtDate(D)) : t("r_smsNoDl")], ["", "·", t("r_noPhoneDev")]);
   if(u.cat === "smsdef") out.push(["warn", "!", t("r_smsdef")]);
   if(u.cat === "none") out.push(["warn", "!", t("r_none")]);
@@ -1362,12 +1396,12 @@ function openUser(id){
     <section><h3>${esc(t("flyReco"))}</h3><ul class="todo">${recoFor(u).map(([c, i, txt]) => `<li class="${c}"><i>${i}</i><div>${esc(txt)}</div></li>`).join("")}</ul></section>
     <section><h3>${esc(t("flyMethods"))}</h3><div class="perms" style="max-width:none">${u.methods.length ? u.methods.map(mTag).join("") : `<span class="muted">—</span>`}</div></section>
     <section><h3>${esc(t("flyFacts"))}</h3><div class="facts">${fact("f_group", esc(gShow(gk(u, S.cfg.groupBy))))}${fact("f_company", esc(u.company || "—"))}${fact("f_dept", esc(u.dept || "—"))}${fact("f_country", esc(u.country || u.usage || "—"))}
-      ${fact("f_last", u.last ? esc(fmtDT(u.last)) : esc(S.raw.signOk ? t("never") : "—"))}${fact("f_default", esc(defName(u)))}${fact("f_sysPref", esc(t(u.sysPref ? "yes" : "no")))}${fact("f_sspr", esc(t(u.sspr ? "yes" : "no")))}${fact("f_admin", esc(t(u.admin ? "yes" : "no")))}${fact("f_reg", esc(fmtDT(u.regAt)))}</div></section>`);
+      ${fact("f_last", u.last ? esc(fmtDT(u.last)) : esc(S.raw.signOk ? t("never") : "—"))}${fact("f_default", esc(defName(u)))}${fact("f_sysPref", esc(t(u.sysPref ? "yes" : "no")))}${fact("f_sspr", esc(t(u.sspr ? "yes" : "no")))}${fact("f_admin", esc(u.eligible ? t("eligible") : t(u.admin ? "yes" : "no")))}${fact("f_reg", esc(fmtDT(u.regAt)))}</div></section>`);
 }
 function openGroup(v){
   const f = S.cfg.groupBy, L = S.U.filter(u => gk(u, f) === v), e = {n:L.length, sms:0, smsdef:0, none:0, ok:0}; L.forEach(u => e[u.cat]++);
   if(!L.length) return; flyOpenFn = () => openGroup(v);
-  const bad = L.filter(u => u.cat === "sms" || u.cat === "none").sort((a, b) => CATORDER[a.cat] - CATORDER[b.cat] || (b.admin - a.admin) || a.name.localeCompare(b.name));
+  const bad = L.filter(u => u.cat === "sms" || u.cat === "none").sort((a, b) => CATORDER[a.cat] - CATORDER[b.cat] || (!!b.smsCut - !!a.smsCut) || (b.admin - a.admin) || a.name.localeCompare(b.name));
   const b = S.base?.groups?.[f]?.[v], st = groupStatus(e, b || (S.base ? {n:0, sms:0} : null)), D = deadline();
   const need = D && D > Date.now() && e.sms ? Math.ceil(e.sms / ((D - Date.now()) / WEEK)) : null;
   showFly(gShow(v), gLabel(f), `<div class="facts">
@@ -1375,7 +1409,7 @@ function openGroup(v){
       <div><b>${esc(t("g_delta"))}</b>${b ? deltaCell(b.sms, e.sms) : "—"}</div><div><b>${esc(t("g_pace"))}</b>${pill(ST_CLS[st], t("st_" + st))}</div><div><b>${esc(t("cdNeed"))}</b>${need != null ? esc(t("perWeek", fmtN(need))) : "—"}</div></div>
     ${stackBar(e, 12)}
     <div class="actions-row"><button class="btn primary" type="button" id="grpCsv">${esc(t("flyGroupCsv"))}</button></div>
-    <section><h3>${esc(t("flyUsers"))} · ${fmtN(bad.length)}</h3>${bad.length ? `<table class="mini"><tbody>${bad.slice(0, 300).map(u => `<tr data-id="${esc(u.id)}" style="cursor:pointer"><td>${esc(u.name || u.upn)}<div class="muted small">${esc(u.upn)}</div></td><td>${catPill(u.cat)}${u.admin ? ` <span class="tag bad">${esc(t("admin"))}</span>` : ""}${u.inactive ? ` <span class="tag warn">${esc(t("inactive"))}</span>` : ""}</td></tr>`).join("")}</tbody></table>${bad.length > 300 ? `<p class="muted small">${esc(t("tkMore", fmtN(bad.length - 300)))}</p>` : ""}` : `<p class="muted">${esc(t("tkEmpty"))}</p>`}</section>`);
+    <section><h3>${esc(t("flyUsers"))} · ${fmtN(bad.length)}</h3>${bad.length ? `<table class="mini"><tbody>${bad.slice(0, 300).map(u => `<tr tabindex="0" data-id="${esc(u.id)}" style="cursor:pointer"><td>${esc(u.name || u.upn)}<div class="muted small">${esc(u.upn)}</div></td><td>${catPill(u.cat)}${u.admin ? ` <span class="tag bad">${esc(t("admin"))}</span>` : ""}${u.inactive ? ` <span class="tag warn">${esc(t("inactive"))}</span>` : ""}${u.smsCut && u.cat === "sms" ? ` <span class="tag bad">${esc(t("smsCut"))}</span>` : ""}</td></tr>`).join("")}</tbody></table>${bad.length > 300 ? `<p class="muted small">${esc(t("tkMore", fmtN(bad.length - 300)))}</p>` : ""}` : `<p class="muted">${esc(t("tkEmpty"))}</p>`}</section>`);
   $("#grpCsv").onclick = () => usersCsv(L.filter(u => u.cat !== "ok").sort((a, b) => CATORDER[a.cat] - CATORDER[b.cat]), `sms-mfa-tracker-${slug(gShow(v))}-${stamp()}.csv`);
   $$("#flyBody tr[data-id]").forEach(r => r.onclick = () => openUser(r.dataset.id));
 }
@@ -1391,6 +1425,8 @@ function checks(){
   const add = (st, title, txt) => out.push({st, title, txt});
   add(K.sms ? "fail" : "pass", t("c_smsUsers"), K.sms ? t("c_smsUsersY", fmtN(K.sms)) : t("c_smsUsersN"));
   add(K.admSms ? "fail" : "pass", t("c_adm"), K.admSms ? t("c_admY", fmtN(K.admSms)) : t("c_admN"));
+  if(S.raw.cutOk) add(K.cut ? "fail" : "pass", t("c_cut"), K.cut ? t("c_cutY", fmtN(K.cut)) : t("c_cutN"));
+  if(!S.raw.pimOk) add("inv", t("c_pim"), t("errPimNA", S.raw.pimErr));
   add(K.none ? "inv" : "pass", t("c_none"), K.none ? t("c_noneY", fmtN(K.none)) : t("c_noneN"));
   if(P){
     const cfgs = P.authenticationMethodConfigurations || [], by = id => cfgs.find(c => (c.id || "").toLowerCase() === id.toLowerCase());
@@ -1443,7 +1479,7 @@ function renderTrack(){
   $("#tkTbl").innerHTML = `<thead><tr><th>${esc(t("tkKpi"))}</th>${C ? `<th>${esc(t("tkBaseCol"))}</th>` : ""}<th>${esc(t("tkNowCol"))}</th>${C ? `<th>${esc(t("tkDelta"))}</th>` : ""}</tr></thead><tbody>` +
     TKPIS.map(k => { const n = S.K[k], b = C ? C.base[k] : null, d = b == null ? 0 : n - b, sign = good[k] === 0 ? 0 : (good[k] ? 1 : -1) * Math.sign(d);
       return `<tr style="cursor:default"><td class="t">${esc(t("k_" + k))}</td>${C ? `<td class="num">${b == null ? "—" : fmtN(b)}</td>` : ""}<td class="num"><b>${fmtN(n)}</b></td>${C ? `<td>${!d || b == null ? `<span class="muted">=</span>` : pill(sign > 0 ? "st-pass" : sign < 0 ? "st-fail" : "st-na", (d > 0 ? "+" : "−") + fmtN(Math.abs(d)) + (b ? ` (${d > 0 ? "+" : "−"}${Math.abs(Math.round(d / b * 100))} %)` : ""))}</td>` : ""}</tr>`; }).join("") + "</tbody>";
-  const list = (title, L, extra = "") => `<div class="card"><h2>${esc(t(title))} · ${fmtN(L.length)}</h2>${L.length ? `<table class="mini"><tbody>${L.slice(0, 12).map(u => `<tr data-id="${esc(u.id)}" style="cursor:pointer"><td>${esc(u.name || u.upn)}<div class="muted small">${esc(gShow(gk(u, S.cfg.groupBy)))}</div></td><td>${catPill(u.cat)}</td></tr>`).join("")}</tbody></table>${L.length > 12 ? `<p class="muted small">${esc(t("tkMore", fmtN(L.length - 12)))}</p>` : ""}` : `<p class="muted">${esc(t("tkEmpty"))}</p>`}${extra}</div>`;
+  const list = (title, L, extra = "") => `<div class="card"><h2>${esc(t(title))} · ${fmtN(L.length)}</h2>${L.length ? `<table class="mini"><tbody>${L.slice(0, 12).map(u => `<tr tabindex="0" data-id="${esc(u.id)}" style="cursor:pointer"><td>${esc(u.name || u.upn)}<div class="muted small">${esc(gShow(gk(u, S.cfg.groupBy)))}</div></td><td>${catPill(u.cat)}</td></tr>`).join("")}</tbody></table>${L.length > 12 ? `<p class="muted small">${esc(t("tkMore", fmtN(L.length - 12)))}</p>` : ""}` : `<p class="muted">${esc(t("tkEmpty"))}</p>`}${extra}</div>`;
   $("#tkLists").innerHTML = C ? (C.ids ? list("tkMoved", C.moved, C.gone ? `<p class="muted small">${esc(t("tkGoneNote", fmtN(C.gone)))}</p>` : "") + list("tkStill", C.still) + list("tkNew", C.added) : `<div class="card" style="grid-column:1/-1"><p class="muted" style="margin:0">${esc(t("tkNoIds"))}</p></div>`) : "";
   $$("#tkLists tr[data-id]").forEach(r => r.onclick = () => openUser(r.dataset.id));
   $("#tkHistTbl").innerHTML = `<thead><tr><th>${esc(t("h_date"))}</th><th>${esc(t("h_n"))}</th><th>${esc(t("h_sms"))}</th><th>${esc(t("h_strong"))}</th><th>${esc(t("h_src"))}</th></tr></thead><tbody>` +
@@ -1465,8 +1501,9 @@ $("#baseFile").onchange = async e => {
 };
 $("#histFiles").onchange = async e => {
   const fs = [...e.target.files]; e.target.value = ""; let n = 0;
-  for(const f of fs){ try{ const j = JSON.parse(await f.text()); if(validSnap(j)){ histPush(j, "file"); n++; if(!S.base || (j.smsIds && j.takenAt < S.base.takenAt)) setBase(j); } }catch{} }
-  persist(); toast(n ? t("tkImported", n) : t("tkBadFile")); renderAll();
+  let other = 0; const tid = S.raw.demo ? "" : (S.raw.org?.id || "");
+  for(const f of fs){ try{ const j = JSON.parse(await f.text()); if(validSnap(j) && tid && j.tenant?.id && j.tenant.id !== tid){ other++; continue; } if(validSnap(j)){ histPush(j, "file"); n++; if(!S.base || (j.smsIds && j.takenAt < S.base.takenAt)) setBase(j); } }catch{} }
+  persist(); toast((n ? t("tkImported", n) : t("tkBadFile")) + (other ? " · " + t("tkOtherFile", other) : "")); renderAll();
 };
 $("#histSel").onchange = e => { const v = e.target.value; if(!v) return; const x = histGet().find(h => h.takenAt === v); if(x){ setBase(x); toast(t("tkLoaded")); renderAll(); } };
 $("#baseClear").onclick = () => { S.base = null; delete STORE.base[tenantKey()]; persist(); renderAll(); };
@@ -1524,6 +1561,7 @@ async function buildDeck(){
     s = P.addSlide(); head(s, t("d_groups"), gLabel(f) + (pages > 1 ? " · " + t("d_page", p + 1, pages) : ""));
     const body = rows.slice(p * per, (p + 1) * per).map(r => [gShow(r.v), fmtN(r.n), {text:fmtN(r.sms), options:{bold:true, color:r.sms ? C.fail : C.pass}}, fmtPct(pct(r.sms, r.n)), fmtPct(pct(r.ok + r.smsdef, r.n)),
       r.b ? (r.sms - r.b.sms > 0 ? "+" : r.sms - r.b.sms < 0 ? "−" : "") + fmtN(Math.abs(r.sms - r.b.sms)) : "—", {text:t("st_" + r.st), options:{bold:true, color:STC[r.st]}}]);
+    if(p === 7 && pages > 8) s.addText(t("d_more", fmtN(rows.length - 8 * per)), {x:.5, y:6.7, w:12.3, h:.3, fontSize:11, italic:true, color:C.mut, fontFace:F});
     s.addTable([hdr, ...body], {x:.5, y:1.45, w:12.3, colW:[3.9, 1.1, 1.2, 1.3, 1.2, 1.6, 2.0], fontSize:12, fontFace:F, color:C.ink, border:{type:"solid", pt:.5, color:C.line}, rowH:.38});
   }
   // 5. readiness
@@ -1551,6 +1589,7 @@ function renderAll(){
     if(S.raw.demo) notes.push(t("demoOn"));
     if(!S.raw.signOk) notes.push(t("errSignNA", S.raw.signErr));
     if(!S.raw.polOk) notes.push(t("errPolNA", S.raw.polErr));
+    if(!S.raw.pimOk) notes.push(t("errPimNA", S.raw.pimErr));
     if(notes.length) banner(notes.join(" "), S.raw.demo ? "info" : "",
       S.raw.demo ? `<button class="btn" type="button" id="demoExitBtn">${esc(t("demoExit"))}</button>` : "");
     else banner("");
